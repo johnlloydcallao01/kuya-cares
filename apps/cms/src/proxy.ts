@@ -6,6 +6,8 @@ const allowedOrigins = [
   process.env.ADMIN_LOCAL_URL,
   process.env.WEB_PROD_URL,
   process.env.WEB_LOCAL_URL,
+  process.env.SPA_WEB_PROD_URL,
+  process.env.SPA_WEB_LOCAL_URL,
   process.env.WEB_DRIVER_LOCAL_URL,
   process.env.MOBILE_CUSTOMER_LOCAL_URL,
   process.env.CMS_PROD_URL,

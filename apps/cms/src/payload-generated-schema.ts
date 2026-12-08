@@ -212,6 +212,11 @@ export const enum_prod_categories_attributes_age_restriction = pgEnum(
   'enum_prod_categories_attributes_age_restriction',
   ['none', '18_plus', '21_plus'],
 )
+export const enum_products_approval_status = pgEnum('enum_products_approval_status', [
+  'pending',
+  'approved',
+  'disapproved',
+])
 export const enum_products_product_type = pgEnum('enum_products_product_type', [
   'simple',
   'variable',
@@ -298,6 +303,72 @@ export const enum_delivery_bookings_status = pgEnum('enum_delivery_bookings_stat
 export const enum_order_discounts_type = pgEnum('enum_order_discounts_type', [
   'percentage',
   'fixed',
+])
+export const enum_order_discounts_funded_by = pgEnum('enum_order_discounts_funded_by', [
+  'platform',
+  'vendor',
+  'split',
+])
+export const enum_order_discounts_source = pgEnum('enum_order_discounts_source', [
+  'manual',
+  'coupon',
+  'auto_campaign',
+])
+export const enum_coupons_allowed_payment_methods = pgEnum('enum_coupons_allowed_payment_methods', [
+  'card',
+  'gcash',
+  'grab_pay',
+  'paymaya',
+  'billease',
+  'dob',
+  'brankas',
+  'qrph',
+])
+export const enum_coupons_time_windows_days = pgEnum('enum_coupons_time_windows_days', [
+  'mon',
+  'tue',
+  'wed',
+  'thu',
+  'fri',
+  'sat',
+  'sun',
+])
+export const enum_coupons_status = pgEnum('enum_coupons_status', [
+  'draft',
+  'scheduled',
+  'published',
+  'paused',
+  'archived',
+])
+export const enum_coupons_discount_type = pgEnum('enum_coupons_discount_type', [
+  'percent',
+  'fixed_cart',
+  'fixed_product',
+])
+export const enum_coupons_applies_to = pgEnum('enum_coupons_applies_to', [
+  'food_subtotal',
+  'delivery_fee',
+  'both',
+])
+export const enum_coupons_merchant_scope = pgEnum('enum_coupons_merchant_scope', [
+  'all_vendor_branches',
+  'selected_branches',
+])
+export const enum_coupons_funded_by = pgEnum('enum_coupons_funded_by', [
+  'platform',
+  'vendor',
+  'split',
+])
+export const enum_coupon_redemptions_funded_by = pgEnum('enum_coupon_redemptions_funded_by', [
+  'platform',
+  'vendor',
+  'split',
+])
+export const enum_coupon_redemptions_status = pgEnum('enum_coupon_redemptions_status', [
+  'held',
+  'applied',
+  'refunded',
+  'cancelled',
 ])
 export const enum_prod_attributes_type = pgEnum('enum_prod_attributes_type', [
   'select',
@@ -404,6 +475,44 @@ export const enum_recent_views_source = pgEnum('enum_recent_views_source', [
 export const enum_wishlists_item_type = pgEnum('enum_wishlists_item_type', [
   'merchant',
   'merchantProduct',
+])
+export const enum_wallet_ledger_entries_entry_type = pgEnum(
+  'enum_wallet_ledger_entries_entry_type',
+  ['topup', 'order_payment', 'refund', 'adjustment'],
+)
+export const enum_wallet_ledger_entries_source_type = pgEnum(
+  'enum_wallet_ledger_entries_source_type',
+  ['wallet_topup', 'order', 'refund', 'admin_adjustment'],
+)
+export const enum_delivery_fulfillment_outbox_status = pgEnum(
+  'enum_delivery_fulfillment_outbox_status',
+  ['pending', 'submitting', 'booked', 'retryable', 'unknown', 'reconciliation_required', 'failed'],
+)
+export const enum_refunds_provider = pgEnum('enum_refunds_provider', [
+  'paymongo',
+  'wallet',
+  'manual',
+])
+export const enum_refunds_reason_code = pgEnum('enum_refunds_reason_code', ['cancelled_order'])
+export const enum_refunds_status = pgEnum('enum_refunds_status', [
+  'processing',
+  'unknown',
+  'succeeded',
+  'failed',
+])
+export const enum_wallet_topups_status = pgEnum('enum_wallet_topups_status', [
+  'pending',
+  'paid',
+  'failed',
+])
+export const enum_delivery_fulfillment_attempts_status = pgEnum(
+  'enum_delivery_fulfillment_attempts_status',
+  ['started', 'booked', 'retryable', 'unknown', 'failed'],
+)
+export const enum_payload_jobs_task_slug = pgEnum('enum_payload_jobs_task_slug', [
+  'inline',
+  'delivery-fulfillment',
+  'notification-fanout',
 ])
 export const enum_system_settings_delivery_provider = pgEnum(
   'enum_system_settings_delivery_provider',
@@ -987,6 +1096,7 @@ export const notification_templates = pgTable(
 export const notification_events = pgTable(
   'notification_events',
   {
+    idempotencyKey: varchar('idempotency_key'),
     id: serial('id').primaryKey(),
     typeKey: varchar('type_key').notNull(),
     domain: enum_notification_events_domain('domain').notNull(),
@@ -1170,6 +1280,12 @@ export const vendors = pgTable(
 export const merchants = pgTable(
   'merchants',
   {
+    vacationMode: boolean('vacation_mode').default(false),
+    vacationModeEndsAt: timestamp('vacation_mode_ends_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
     id: serial('id').primaryKey(),
     vendor: integer('vendor_id')
       .notNull()
@@ -1252,6 +1368,10 @@ export const merchants = pgTable(
       .notNull(),
   },
   (columns) => ({
+    vacationModeEndsAtIdx: index('vacationMode_vacationModeEndsAt_idx').on(
+      columns.vacationMode,
+      columns.vacationModeEndsAt,
+    ),
     merchants_vendor_idx: index('merchants_vendor_idx').on(columns.vendor),
     merchants_outlet_code_idx: uniqueIndex('merchants_outlet_code_idx').on(columns.outletCode),
     merchants_media_media_thumbnail_idx: index('merchants_media_media_thumbnail_idx').on(
@@ -1521,6 +1641,7 @@ export const products_media_images = pgTable(
 export const products = pgTable(
   'products',
   {
+    approvalStatus: enum_products_approval_status('approval_status').notNull().default('approved'),
     id: serial('id').primaryKey(),
     createdByVendor: integer('created_by_vendor_id').references(() => vendors.id, {
       onDelete: 'set null',
@@ -1572,6 +1693,7 @@ export const products = pgTable(
 export const products_rels = pgTable(
   'products_rels',
   {
+    'prod-tagsID': integer('prod_tags_id'),
     id: serial('id').primaryKey(),
     order: integer('order'),
     parent: integer('parent_id').notNull(),
@@ -1579,12 +1701,18 @@ export const products_rels = pgTable(
     'product-categoriesID': integer('prod_categories_id'),
   },
   (columns) => ({
+    prodTagsIdIdx: index('products_rels_prod_tags_id_idx').on(columns['prod-tagsID']),
     order: index('products_rels_order_idx').on(columns.order),
     parentIdx: index('products_rels_parent_idx').on(columns.parent),
     pathIdx: index('products_rels_path_idx').on(columns.path),
     products_rels_prod_categories_id_idx: index('products_rels_prod_categories_id_idx').on(
       columns['product-categoriesID'],
     ),
+    prodTagsFk: foreignKey({
+      columns: [columns['prod-tagsID']],
+      foreignColumns: [prod_tags.id],
+      name: 'products_rels_prod_tags_fk',
+    }).onDelete('cascade'),
     parentFk: foreignKey({
       columns: [columns['parent']],
       foreignColumns: [products.id],
@@ -1601,6 +1729,8 @@ export const products_rels = pgTable(
 export const cart_items = pgTable(
   'cart_items',
   {
+    groupedProductId: integer('grouped_product_id'),
+    groupedProductName: varchar('grouped_product_name'),
     id: serial('id').primaryKey(),
     customer: integer('customer_id')
       .notNull()
@@ -1653,6 +1783,7 @@ export const cart_items = pgTable(
       .notNull(),
   },
   (columns) => ({
+    groupedProductIdx: index('cart_items_grouped_product_idx').on(columns.groupedProductId),
     cart_items_customer_idx: index('cart_items_customer_idx').on(columns.customer),
     cart_items_merchant_idx: index('cart_items_merchant_idx').on(columns.merchant),
     cart_items_product_idx: index('cart_items_product_idx').on(columns.product),
@@ -1670,12 +1801,20 @@ export const cart_items = pgTable(
     itemHash_idx: index('itemHash_idx').on(columns.itemHash),
     updatedAt_idx: index('updatedAt_idx').on(columns.updatedAt),
     expiresAt_idx: index('expiresAt_idx').on(columns.expiresAt),
+    groupedProductIdFk: foreignKey({
+      columns: [columns['groupedProductId']],
+      foreignColumns: [products.id],
+      name: 'cart_items_grouped_product_id_products_id_fk',
+    }).onDelete('set null'),
   }),
 )
 
 export const orders = pgTable(
   'orders',
   {
+    checkoutIdempotencyKey: varchar('checkout_idempotency_key'),
+    checkoutAddressId: varchar('checkout_address_id'),
+    checkoutContextHash: varchar('checkout_context_hash'),
     id: serial('id').primaryKey(),
     customer: integer('customer_id')
       .notNull()
@@ -1693,6 +1832,10 @@ export const orders = pgTable(
     subtotal: numeric('subtotal').notNull(),
     delivery_fee: numeric('delivery_fee').notNull().default('0'),
     platform_fee: numeric('platform_fee').notNull().default('0'),
+    priority_fee: numeric('priority_fee').notNull().default('0'),
+    discount_total: numeric('discount_total').notNull().default('0'),
+    coupon_code: varchar('coupon_code'),
+    free_delivery_applied: boolean('free_delivery_applied').default(false),
     notes: varchar('notes'),
     placed_at: timestamp('placed_at', {
       mode: 'string',
@@ -1721,6 +1864,7 @@ export const orders = pgTable(
 export const order_items = pgTable(
   'order_items',
   {
+    checkoutCartItemId: varchar('checkout_cart_item_id'),
     id: serial('id').primaryKey(),
     order: integer('order_id')
       .notNull()
@@ -1801,6 +1945,32 @@ export const delivery_locations = pgTable(
 export const transactions = pgTable(
   'transactions',
   {
+    paymentId: varchar('payment_id'),
+    refundId: varchar('refund_id'),
+    transactionType: varchar('transaction_type').default('order'),
+    priorityFeeTotal: numeric('priority_fee_total'),
+    priorityFeeFulfillmentStatus: varchar('priority_fee_fulfillment_status').default(
+      'not_applicable',
+    ),
+    paymongoReconcileAttemptCount: numeric('paymongo_reconcile_attempt_count').default('0'),
+    paymongoReconcileNextCheckAt: timestamp('paymongo_reconcile_next_check_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    paymongoReconcileLastCheckedAt: timestamp('paymongo_reconcile_last_checked_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    paymongoReconcileLastStatus: varchar('paymongo_reconcile_last_status'),
+    paymongoReconcileLastError: varchar('paymongo_reconcile_last_error'),
+    paymongoReconcileAlertedAt: timestamp('paymongo_reconcile_alerted_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    paymongoReconcileStopped: boolean('paymongo_reconcile_stopped').default(false),
     id: serial('id').primaryKey(),
     order: integer('order_id')
       .notNull()
@@ -1821,6 +1991,10 @@ export const transactions = pgTable(
       .notNull(),
   },
   (columns) => ({
+    statusPaymongoReconcileNextCheckAtIdx: index('status_paymongo_reconcile_next_check_at_idx').on(
+      columns.status,
+      columns.paymongoReconcileNextCheckAt,
+    ),
     transactions_order_idx: index('transactions_order_idx').on(columns.order),
     transactions_updated_at_idx: index('transactions_updated_at_idx').on(columns.updatedAt),
     transactions_created_at_idx: index('transactions_created_at_idx').on(columns.createdAt),
@@ -1905,6 +2079,13 @@ export const driver_assignments = pgTable(
 export const delivery_bookings = pgTable(
   'delivery_bookings',
   {
+    lastReconciledAt: timestamp('last_reconciled_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    lastReconciliationError: varchar('last_reconciliation_error'),
+    riderRemarks: varchar('rider_remarks'),
     id: serial('id').primaryKey(),
     order: integer('order_id')
       .notNull()
@@ -1948,6 +2129,10 @@ export const delivery_bookings = pgTable(
       .notNull(),
   },
   (columns) => ({
+    statusLastReconciledAtIdx: index('status_last_reconciled_at_idx').on(
+      columns.status,
+      columns.lastReconciledAt,
+    ),
     delivery_bookings_order_idx: uniqueIndex('delivery_bookings_order_idx').on(columns.order),
     delivery_bookings_updated_at_idx: index('delivery_bookings_updated_at_idx').on(
       columns.updatedAt,
@@ -1970,6 +2155,17 @@ export const order_discounts = pgTable(
     code: varchar('code').notNull(),
     amount_off: numeric('amount_off').notNull(),
     type: enum_order_discounts_type('type').notNull(),
+    coupon: integer('coupon_id').references(() => coupons.id, {
+      onDelete: 'set null',
+    }),
+    coupon_snapshot: jsonb('coupon_snapshot'),
+    food_discount: numeric('food_discount').default('0'),
+    delivery_discount: numeric('delivery_discount').default('0'),
+    funded_by: enum_order_discounts_funded_by('funded_by').default('platform'),
+    vendor_share_pct: numeric('vendor_share_pct').default('0'),
+    platform_share: numeric('platform_share').default('0'),
+    vendor_share: numeric('vendor_share').default('0'),
+    source: enum_order_discounts_source('source').default('coupon'),
     updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
       .defaultNow()
       .notNull(),
@@ -1979,8 +2175,241 @@ export const order_discounts = pgTable(
   },
   (columns) => ({
     order_discounts_order_idx: index('order_discounts_order_idx').on(columns.order),
+    order_discounts_coupon_idx: index('order_discounts_coupon_idx').on(columns.coupon),
     order_discounts_updated_at_idx: index('order_discounts_updated_at_idx').on(columns.updatedAt),
     order_discounts_created_at_idx: index('order_discounts_created_at_idx').on(columns.createdAt),
+    order_coupon_idx: index('order_coupon_idx').on(columns.order, columns.coupon),
+    coupon_idx: index('coupon_idx').on(columns.coupon),
+  }),
+)
+
+export const coupons_allowed_payment_methods = pgTable(
+  'coupons_allowed_payment_methods',
+  {
+    order: integer('order').notNull(),
+    parent: integer('parent_id').notNull(),
+    value: enum_coupons_allowed_payment_methods('value'),
+    id: serial('id').primaryKey(),
+  },
+  (columns) => ({
+    orderIdx: index('coupons_allowed_payment_methods_order_idx').on(columns.order),
+    parentIdx: index('coupons_allowed_payment_methods_parent_idx').on(columns.parent),
+    parentFk: foreignKey({
+      columns: [columns['parent']],
+      foreignColumns: [coupons.id],
+      name: 'coupons_allowed_payment_methods_parent_fk',
+    }).onDelete('cascade'),
+  }),
+)
+
+export const coupons_time_windows_days = pgTable(
+  'coupons_time_windows_days',
+  {
+    order: integer('order').notNull(),
+    parent: varchar('parent_id').notNull(),
+    value: enum_coupons_time_windows_days('value'),
+    id: serial('id').primaryKey(),
+  },
+  (columns) => ({
+    orderIdx: index('coupons_time_windows_days_order_idx').on(columns.order),
+    parentIdx: index('coupons_time_windows_days_parent_idx').on(columns.parent),
+    parentFk: foreignKey({
+      columns: [columns['parent']],
+      foreignColumns: [coupons_time_windows.id],
+      name: 'coupons_time_windows_days_parent_fk',
+    }).onDelete('cascade'),
+  }),
+)
+
+export const coupons_time_windows = pgTable(
+  'coupons_time_windows',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    start_time: varchar('start_time').notNull(),
+    end_time: varchar('end_time').notNull(),
+  },
+  (columns) => ({
+    _orderIdx: index('coupons_time_windows_order_idx').on(columns._order),
+    _parentIDIdx: index('coupons_time_windows_parent_id_idx').on(columns._parentID),
+    _parentIDFk: foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [coupons.id],
+      name: 'coupons_time_windows_parent_id_fk',
+    }).onDelete('cascade'),
+  }),
+)
+
+export const coupons = pgTable(
+  'coupons',
+  {
+    id: serial('id').primaryKey(),
+    code: varchar('code').notNull(),
+    description: varchar('description'),
+    status: enum_coupons_status('status').notNull().default('draft'),
+    discount_type: enum_coupons_discount_type('discount_type').notNull().default('fixed_cart'),
+    amount: numeric('amount').notNull(),
+    max_discount_amount: numeric('max_discount_amount'),
+    applies_to: enum_coupons_applies_to('applies_to').notNull().default('food_subtotal'),
+    free_delivery: boolean('free_delivery').default(false),
+    delivery_discount_cap: numeric('delivery_discount_cap'),
+    vendor: integer('vendor_id').references(() => vendors.id, {
+      onDelete: 'set null',
+    }),
+    merchant_scope: enum_coupons_merchant_scope('merchant_scope')
+      .notNull()
+      .default('all_vendor_branches'),
+    exclude_promo_items: boolean('exclude_promo_items').default(false),
+    minimum_basket: numeric('minimum_basket'),
+    maximum_basket: numeric('maximum_basket'),
+    limit_per_order_items: numeric('limit_per_order_items'),
+    individual_use: boolean('individual_use').default(true),
+    max_coupons_per_order: numeric('max_coupons_per_order').default('1'),
+    starts_at: timestamp('starts_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    expires_at: timestamp('expires_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    usage_limit: numeric('usage_limit').default('0'),
+    usage_limit_per_user: numeric('usage_limit_per_user').default('0'),
+    usage_count: numeric('usage_count').default('0'),
+    first_order_only: boolean('first_order_only').default(false),
+    funded_by: enum_coupons_funded_by('funded_by').notNull().default('platform'),
+    vendor_share_pct: numeric('vendor_share_pct').default('0'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    coupons_vendor_idx: index('coupons_vendor_idx').on(columns.vendor),
+    coupons_updated_at_idx: index('coupons_updated_at_idx').on(columns.updatedAt),
+    coupons_created_at_idx: index('coupons_created_at_idx').on(columns.createdAt),
+    code_vendor_idx: uniqueIndex('code_vendor_idx').on(columns.code, columns.vendor),
+    status_expires_at_idx: index('status_expires_at_idx').on(columns.status, columns.expires_at),
+    vendor_1_idx: index('vendor_1_idx').on(columns.vendor),
+    code_idx: index('code_idx').on(columns.code),
+  }),
+)
+
+export const coupons_texts = pgTable(
+  'coupons_texts',
+  {
+    id: serial('id').primaryKey(),
+    order: integer('order').notNull(),
+    parent: integer('parent_id').notNull(),
+    path: varchar('path').notNull(),
+    text: varchar('text'),
+  },
+  (columns) => ({
+    orderParentIdx: index('coupons_texts_order_parent_idx').on(columns.order, columns.parent),
+    parentFk: foreignKey({
+      columns: [columns['parent']],
+      foreignColumns: [coupons.id],
+      name: 'coupons_texts_parent_fk',
+    }).onDelete('cascade'),
+  }),
+)
+
+export const coupons_rels = pgTable(
+  'coupons_rels',
+  {
+    id: serial('id').primaryKey(),
+    order: integer('order'),
+    parent: integer('parent_id').notNull(),
+    path: varchar('path').notNull(),
+    merchantsID: integer('merchants_id'),
+    productsID: integer('products_id'),
+    'product-categoriesID': integer('prod_categories_id'),
+  },
+  (columns) => ({
+    order: index('coupons_rels_order_idx').on(columns.order),
+    parentIdx: index('coupons_rels_parent_idx').on(columns.parent),
+    pathIdx: index('coupons_rels_path_idx').on(columns.path),
+    coupons_rels_merchants_id_idx: index('coupons_rels_merchants_id_idx').on(columns.merchantsID),
+    coupons_rels_products_id_idx: index('coupons_rels_products_id_idx').on(columns.productsID),
+    coupons_rels_prod_categories_id_idx: index('coupons_rels_prod_categories_id_idx').on(
+      columns['product-categoriesID'],
+    ),
+    parentFk: foreignKey({
+      columns: [columns['parent']],
+      foreignColumns: [coupons.id],
+      name: 'coupons_rels_parent_fk',
+    }).onDelete('cascade'),
+    merchantsIdFk: foreignKey({
+      columns: [columns['merchantsID']],
+      foreignColumns: [merchants.id],
+      name: 'coupons_rels_merchants_fk',
+    }).onDelete('cascade'),
+    productsIdFk: foreignKey({
+      columns: [columns['productsID']],
+      foreignColumns: [products.id],
+      name: 'coupons_rels_products_fk',
+    }).onDelete('cascade'),
+    'product-categoriesIdFk': foreignKey({
+      columns: [columns['product-categoriesID']],
+      foreignColumns: [prod_categories.id],
+      name: 'coupons_rels_product_categories_fk',
+    }).onDelete('cascade'),
+  }),
+)
+
+export const coupon_redemptions = pgTable(
+  'coupon_redemptions',
+  {
+    id: serial('id').primaryKey(),
+    coupon: integer('coupon_id')
+      .notNull()
+      .references(() => coupons.id, {
+        onDelete: 'set null',
+      }),
+    order: integer('order_id')
+      .notNull()
+      .references(() => orders.id, {
+        onDelete: 'set null',
+      }),
+    customer: integer('customer_id')
+      .notNull()
+      .references(() => customers.id, {
+        onDelete: 'set null',
+      }),
+    customer_email: varchar('customer_email'),
+    customer_phone: varchar('customer_phone'),
+    code_snapshot: varchar('code_snapshot').notNull(),
+    coupon_snapshot: jsonb('coupon_snapshot'),
+    food_discount: numeric('food_discount').notNull().default('0'),
+    delivery_discount: numeric('delivery_discount').notNull().default('0'),
+    total_discount: numeric('total_discount').notNull(),
+    funded_by: enum_coupon_redemptions_funded_by('funded_by').notNull().default('platform'),
+    vendor_share_pct: numeric('vendor_share_pct').default('0'),
+    platform_share: numeric('platform_share').notNull().default('0'),
+    vendor_share: numeric('vendor_share').notNull().default('0'),
+    status: enum_coupon_redemptions_status('status').notNull().default('held'),
+    held_until: timestamp('held_until', { mode: 'string', withTimezone: true, precision: 3 }),
+    hold_key: varchar('hold_key'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    coupon_redemptions_coupon_idx: index('coupon_redemptions_coupon_idx').on(columns.coupon),
+    coupon_redemptions_order_idx: index('coupon_redemptions_order_idx').on(columns.order),
+    coupon_redemptions_customer_idx: index('coupon_redemptions_customer_idx').on(columns.customer),
+    coupon_redemptions_updated_at_idx: index('coupon_redemptions_updated_at_idx').on(
+      columns.updatedAt,
+    ),
+    coupon_redemptions_created_at_idx: index('coupon_redemptions_created_at_idx').on(
+      columns.createdAt,
+    ),
+    coupon_order_idx: uniqueIndex('coupon_order_idx').on(columns.coupon, columns.order),
+    coupon_customer_idx: index('coupon_customer_idx').on(columns.coupon, columns.customer),
+    coupon_status_idx: index('coupon_status_idx').on(columns.coupon, columns.status),
+    order_idx: index('order_idx').on(columns.order),
+    customer_idx: index('customer_idx').on(columns.customer),
+    held_until_idx: index('held_until_idx').on(columns.held_until),
   }),
 )
 
@@ -3016,9 +3445,475 @@ export const payload_locked_documents = pgTable(
   }),
 )
 
+export const customer_wallets = pgTable(
+  'customer_wallets',
+  {
+    id: serial('id').primaryKey(),
+    customerId: integer('customer_id').notNull(),
+    balanceMinor: numeric('balance_minor').notNull().default('0'),
+    currency: varchar('currency').notNull().default('PHP'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    createdAtIdx: index('customer_wallets_created_at_idx').on(columns.createdAt),
+    customerIdx: uniqueIndex('customer_wallets_customer_idx').on(columns.customerId),
+    updatedAtIdx: index('customer_wallets_updated_at_idx').on(columns.updatedAt),
+    customerIdFk: foreignKey({
+      columns: [columns['customerId']],
+      foreignColumns: [customers.id],
+      name: 'customer_wallets_customer_id_customers_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const wallet_ledger_entries = pgTable(
+  'wallet_ledger_entries',
+  {
+    id: serial('id').primaryKey(),
+    walletId: integer('wallet_id').notNull(),
+    entryType: enum_wallet_ledger_entries_entry_type('entry_type').notNull(),
+    amountMinor: numeric('amount_minor').notNull(),
+    currency: varchar('currency').notNull().default('PHP'),
+    sourceType: enum_wallet_ledger_entries_source_type('source_type').notNull(),
+    sourceId: varchar('source_id').notNull(),
+    description: varchar('description'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    sourceTypeSourceIdIdx: uniqueIndex('source_type_source_id_idx').on(
+      columns.sourceType,
+      columns.sourceId,
+    ),
+    walletCreatedAtIdx: index('wallet_createdAt_idx').on(columns.walletId, columns.createdAt),
+    createdAtIdx: index('wallet_ledger_entries_created_at_idx').on(columns.createdAt),
+    updatedAtIdx: index('wallet_ledger_entries_updated_at_idx').on(columns.updatedAt),
+    walletIdx: index('wallet_ledger_entries_wallet_idx').on(columns.walletId),
+    walletIdFk: foreignKey({
+      columns: [columns['walletId']],
+      foreignColumns: [customer_wallets.id],
+      name: 'wallet_ledger_entries_wallet_id_customer_wallets_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const payload_jobs_stats = pgTable('payload_jobs_stats', {
+  id: serial('id').primaryKey(),
+  stats: jsonb('stats'),
+  updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 }),
+  createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 }),
+})
+
+export const delivery_location_history = pgTable(
+  'delivery_location_history',
+  {
+    id: serial('id').primaryKey(),
+    orderId: integer('order_id').notNull(),
+    driverId: varchar('driver_id').notNull(),
+    latitude: numeric('latitude').notNull(),
+    longitude: numeric('longitude').notNull(),
+    providerUpdatedAt: varchar('provider_updated_at'),
+    observedAt: timestamp('observed_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }).notNull(),
+    dedupeKey: varchar('dedupe_key').notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    createdAtIdx: index('delivery_location_history_created_at_idx').on(columns.createdAt),
+    dedupeKeyIdx: uniqueIndex('delivery_location_history_dedupe_key_idx').on(columns.dedupeKey),
+    orderIdx: index('delivery_location_history_order_idx').on(columns.orderId),
+    updatedAtIdx: index('delivery_location_history_updated_at_idx').on(columns.updatedAt),
+    orderDriverObservedAtIdx: index('order_driver_id_observed_at_idx').on(
+      columns.orderId,
+      columns.driverId,
+      columns.observedAt,
+    ),
+    orderIdFk: foreignKey({
+      columns: [columns['orderId']],
+      foreignColumns: [orders.id],
+      name: 'delivery_location_history_order_id_orders_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const delivery_fulfillment_outbox = pgTable(
+  'delivery_fulfillment_outbox',
+  {
+    id: serial('id').primaryKey(),
+    orderId: integer('order_id').notNull(),
+    status: enum_delivery_fulfillment_outbox_status('status').notNull().default('pending'),
+    attemptCount: numeric('attempt_count').notNull().default('0'),
+    nextAttemptAt: timestamp('next_attempt_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    leaseExpiresAt: timestamp('lease_expires_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    lastAttemptAt: timestamp('last_attempt_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    lalamoveOrderId: varchar('lalamove_order_id'),
+    lastRequestId: varchar('last_request_id'),
+    lastError: varchar('last_error'),
+    manualInterventionRequired: boolean('manual_intervention_required').default(false),
+    manualAlertedAt: timestamp('manual_alerted_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    reconciliationNote: varchar('reconciliation_note'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    riderRemarks: varchar('rider_remarks'),
+    submissionStartedAt: timestamp('submission_started_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+  },
+  (columns) => ({
+    createdAtIdx: index('delivery_fulfillment_outbox_created_at_idx').on(columns.createdAt),
+    orderIdx: uniqueIndex('delivery_fulfillment_outbox_order_idx').on(columns.orderId),
+    updatedAtIdx: index('delivery_fulfillment_outbox_updated_at_idx').on(columns.updatedAt),
+    lalamoveOrderIdIdx: index('lalamove_order_id_idx').on(columns.lalamoveOrderId),
+    manualAlertedAtIdx: index('manual_alerted_at_idx').on(columns.manualAlertedAt),
+    statusLeaseExpiresAtIdx: index('status_lease_expires_at_idx').on(
+      columns.status,
+      columns.leaseExpiresAt,
+    ),
+    statusManualInterventionIdx: index('status_manual_intervention_required_idx').on(
+      columns.status,
+      columns.manualInterventionRequired,
+    ),
+    statusNextAttemptAtIdx: index('status_next_attempt_at_idx').on(
+      columns.status,
+      columns.nextAttemptAt,
+    ),
+    orderIdFk: foreignKey({
+      columns: [columns['orderId']],
+      foreignColumns: [orders.id],
+      name: 'delivery_fulfillment_outbox_order_id_orders_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: serial('id').primaryKey(),
+    orderId: integer('order_id').notNull(),
+    transactionId: integer('transaction_id').notNull(),
+    provider: enum_refunds_provider('provider').notNull(),
+    paymentMethod: varchar('payment_method').notNull(),
+    amountMinor: numeric('amount_minor').notNull(),
+    currency: varchar('currency').notNull().default('PHP'),
+    reasonCode: enum_refunds_reason_code('reason_code').notNull(),
+    reasonNote: varchar('reason_note'),
+    status: enum_refunds_status('status').notNull(),
+    idempotencyKey: varchar('idempotency_key').notNull(),
+    providerPaymentId: varchar('provider_payment_id'),
+    providerRefundId: varchar('provider_refund_id'),
+    providerStatus: varchar('provider_status'),
+    attemptCount: numeric('attempt_count').notNull().default('0'),
+    lastAttemptAt: timestamp('last_attempt_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }),
+    completedAt: timestamp('completed_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    lastErrorCode: varchar('last_error_code'),
+    lastError: varchar('last_error'),
+    initiatedById: integer('initiated_by_id').notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    settlementMethod: varchar('settlement_method'),
+    settlementReference: varchar('settlement_reference'),
+    completedById: integer('completed_by_id'),
+  },
+  (columns) => ({
+    orderCreatedAtIdx: index('order_createdAt_idx').on(columns.orderId, columns.createdAt),
+    completedByIdx: index('refunds_completed_by_idx').on(columns.completedById),
+    createdAtIdx: index('refunds_created_at_idx').on(columns.createdAt),
+    idempotencyKeyIdx: uniqueIndex('refunds_idempotency_key_idx').on(columns.idempotencyKey),
+    initiatedByIdx: index('refunds_initiated_by_idx').on(columns.initiatedById),
+    orderIdx: index('refunds_order_idx').on(columns.orderId),
+    providerRefundIdIdx: uniqueIndex('refunds_provider_refund_id_idx').on(columns.providerRefundId),
+    transactionIdx: index('refunds_transaction_idx').on(columns.transactionId),
+    updatedAtIdx: index('refunds_updated_at_idx').on(columns.updatedAt),
+    statusCreatedAtIdx: index('status_createdAt_idx').on(columns.status, columns.createdAt),
+    transactionStatusIdx: index('transaction_status_idx').on(columns.transactionId, columns.status),
+    completedByFk: foreignKey({
+      columns: [columns['completedById']],
+      foreignColumns: [users.id],
+      name: 'refunds_completed_by_id_users_id_fk',
+    }).onDelete('set null'),
+    initiatedByFk: foreignKey({
+      columns: [columns['initiatedById']],
+      foreignColumns: [users.id],
+      name: 'refunds_initiated_by_id_users_id_fk',
+    }).onDelete('set null'),
+    orderIdFk: foreignKey({
+      columns: [columns['orderId']],
+      foreignColumns: [orders.id],
+      name: 'refunds_order_id_orders_id_fk',
+    }).onDelete('set null'),
+    transactionIdFk: foreignKey({
+      columns: [columns['transactionId']],
+      foreignColumns: [transactions.id],
+      name: 'refunds_transaction_id_transactions_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const app_ratings = pgTable(
+  'app_ratings',
+  {
+    id: serial('id').primaryKey(),
+    orderId: integer('order_id').notNull(),
+    customerId: integer('customer_id').notNull(),
+    rating: numeric('rating').notNull(),
+    comment: varchar('comment'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    createdAtIdx: index('app_ratings_created_at_idx').on(columns.createdAt),
+    customerIdx: uniqueIndex('app_ratings_customer_idx').on(columns.customerId),
+    orderIdx: index('app_ratings_order_idx').on(columns.orderId),
+    updatedAtIdx: index('app_ratings_updated_at_idx').on(columns.updatedAt),
+    ratingCreatedAtIdx: index('rating_createdAt_idx').on(columns.rating, columns.createdAt),
+    customerIdFk: foreignKey({
+      columns: [columns['customerId']],
+      foreignColumns: [customers.id],
+      name: 'app_ratings_customer_id_customers_id_fk',
+    }).onDelete('set null'),
+    orderIdFk: foreignKey({
+      columns: [columns['orderId']],
+      foreignColumns: [orders.id],
+      name: 'app_ratings_order_id_orders_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const wallet_topups = pgTable(
+  'wallet_topups',
+  {
+    id: serial('id').primaryKey(),
+    customerId: integer('customer_id').notNull(),
+    walletId: integer('wallet_id').notNull(),
+    amountMinor: numeric('amount_minor').notNull(),
+    currency: varchar('currency').notNull().default('PHP'),
+    status: enum_wallet_topups_status('status').notNull().default('pending'),
+    idempotencyKey: varchar('idempotency_key').notNull(),
+    paymentIntentId: varchar('payment_intent_id'),
+    paymentId: varchar('payment_id'),
+    paymentMethod: varchar('payment_method'),
+    paidAt: timestamp('paid_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    customerCreatedAtIdx: index('customer_createdAt_idx').on(columns.customerId, columns.createdAt),
+    statusCreatedAtIdx: index('status_createdAt_1_idx').on(columns.status, columns.createdAt),
+    createdAtIdx: index('wallet_topups_created_at_idx').on(columns.createdAt),
+    customerIdx: index('wallet_topups_customer_idx').on(columns.customerId),
+    idempotencyKeyIdx: uniqueIndex('wallet_topups_idempotency_key_idx').on(columns.idempotencyKey),
+    paymentIntentIdIdx: uniqueIndex('wallet_topups_payment_intent_id_idx').on(
+      columns.paymentIntentId,
+    ),
+    updatedAtIdx: index('wallet_topups_updated_at_idx').on(columns.updatedAt),
+    walletIdx: index('wallet_topups_wallet_idx').on(columns.walletId),
+    customerIdFk: foreignKey({
+      columns: [columns['customerId']],
+      foreignColumns: [customers.id],
+      name: 'wallet_topups_customer_id_customers_id_fk',
+    }).onDelete('set null'),
+    walletIdFk: foreignKey({
+      columns: [columns['walletId']],
+      foreignColumns: [customer_wallets.id],
+      name: 'wallet_topups_wallet_id_customer_wallets_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
+export const delivery_fulfillment_attempts = pgTable(
+  'delivery_fulfillment_attempts',
+  {
+    id: serial('id').primaryKey(),
+    outboxId: integer('outbox_id').notNull(),
+    attemptNumber: numeric('attempt_number').notNull(),
+    status: enum_delivery_fulfillment_attempts_status('status').notNull().default('started'),
+    requestId: varchar('request_id').notNull(),
+    lalamoveOrderId: varchar('lalamove_order_id'),
+    httpStatus: numeric('http_status'),
+    error: varchar('error'),
+    startedAt: timestamp('started_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }).notNull(),
+    completedAt: timestamp('completed_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    createdAtIdx: index('delivery_fulfillment_attempts_created_at_idx').on(columns.createdAt),
+    outboxIdx: index('delivery_fulfillment_attempts_outbox_idx').on(columns.outboxId),
+    updatedAtIdx: index('delivery_fulfillment_attempts_updated_at_idx').on(columns.updatedAt),
+    outboxAttemptNumberIdx: index('outbox_attempt_number_idx').on(
+      columns.outboxId,
+      columns.attemptNumber,
+    ),
+    requestIdIdx: uniqueIndex('request_id_idx').on(columns.requestId),
+    outboxIdFk: foreignKey({
+      columns: [columns['outboxId']],
+      foreignColumns: [delivery_fulfillment_outbox.id],
+      name: 'delivery_fulfillment_attempts_outbox_id_delivery_fulfillment_ou',
+    }).onDelete('set null'),
+  }),
+)
+
+export const payload_jobs = pgTable(
+  'payload_jobs',
+  {
+    id: serial('id').primaryKey(),
+    input: jsonb('input'),
+    completedAt: timestamp('completed_at', { mode: 'string', withTimezone: true, precision: 3 }),
+    totalTried: numeric('total_tried').default('0'),
+    hasError: boolean('has_error').default(false),
+    error: jsonb('error'),
+    taskSlug: enum_payload_jobs_task_slug('task_slug'),
+    queue: varchar('queue').default('default'),
+    waitUntil: timestamp('wait_until', { mode: 'string', withTimezone: true, precision: 3 }),
+    processing: boolean('processing').default(false),
+    meta: jsonb('meta'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    completedAtIdx: index('payload_jobs_completed_at_idx').on(columns.completedAt),
+    createdAtIdx: index('payload_jobs_created_at_idx').on(columns.createdAt),
+    hasErrorIdx: index('payload_jobs_has_error_idx').on(columns.hasError),
+    processingIdx: index('payload_jobs_processing_idx').on(columns.processing),
+    queueIdx: index('payload_jobs_queue_idx').on(columns.queue),
+    taskSlugIdx: index('payload_jobs_task_slug_idx').on(columns.taskSlug),
+    totalTriedIdx: index('payload_jobs_total_tried_idx').on(columns.totalTried),
+    updatedAtIdx: index('payload_jobs_updated_at_idx').on(columns.updatedAt),
+    waitUntilIdx: index('payload_jobs_wait_until_idx').on(columns.waitUntil),
+  }),
+)
+
+export const app_rating_history = pgTable(
+  'app_rating_history',
+  {
+    id: serial('id').primaryKey(),
+    originalRatingId: numeric('original_rating_id').notNull(),
+    orderId: integer('order_id').notNull(),
+    customerId: integer('customer_id').notNull(),
+    rating: numeric('rating').notNull(),
+    comment: varchar('comment'),
+    originalCreatedAt: timestamp('original_created_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }).notNull(),
+    originalUpdatedAt: timestamp('original_updated_at', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }).notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => ({
+    createdAtIdx: index('app_rating_history_created_at_idx').on(columns.createdAt),
+    customerIdx: index('app_rating_history_customer_idx').on(columns.customerId),
+    orderIdx: index('app_rating_history_order_idx').on(columns.orderId),
+    originalRatingIdIdx: uniqueIndex('app_rating_history_original_rating_id_idx').on(
+      columns.originalRatingId,
+    ),
+    updatedAtIdx: index('app_rating_history_updated_at_idx').on(columns.updatedAt),
+    customerOriginalCreatedAtIdx: index('customer_original_created_at_idx').on(
+      columns.customerId,
+      columns.originalCreatedAt,
+    ),
+    customerIdFk: foreignKey({
+      columns: [columns['customerId']],
+      foreignColumns: [customers.id],
+      name: 'app_rating_history_customer_id_customers_id_fk',
+    }).onDelete('set null'),
+    orderIdFk: foreignKey({
+      columns: [columns['orderId']],
+      foreignColumns: [orders.id],
+      name: 'app_rating_history_order_id_orders_id_fk',
+    }).onDelete('set null'),
+  }),
+)
+
 export const payload_locked_documents_rels = pgTable(
   'payload_locked_documents_rels',
   {
+    'delivery-fulfillment-outboxID': integer('delivery_fulfillment_outbox_id'),
+    'delivery-fulfillment-attemptsID': integer('delivery_fulfillment_attempts_id'),
+    'payload-jobsID': integer('payload_jobs_id'),
+    'app-ratingsID': integer('app_ratings_id'),
+    'app-rating-historyID': integer('app_rating_history_id'),
+    'delivery-location-historyID': integer('delivery_location_history_id'),
+    'customer-walletsID': integer('customer_wallets_id'),
+    'wallet-topupsID': integer('wallet_topups_id'),
+    'wallet-ledger-entriesID': integer('wallet_ledger_entries_id'),
+    refundsID: integer('refunds_id'),
     id: serial('id').primaryKey(),
     order: integer('order'),
     parent: integer('parent_id').notNull(),
@@ -3051,6 +3946,8 @@ export const payload_locked_documents_rels = pgTable(
     'driver-assignmentsID': integer('driver_assignments_id'),
     'delivery-bookingsID': integer('delivery_bookings_id'),
     'order-discountsID': integer('order_discounts_id'),
+    couponsID: integer('coupons_id'),
+    'coupon-redemptionsID': integer('coupon_redemptions_id'),
     reviewsID: integer('reviews_id'),
     'prod-attributesID': integer('prod_attributes_id'),
     'prod-attribute-termsID': integer('prod_attribute_terms_id'),
@@ -3084,6 +3981,34 @@ export const payload_locked_documents_rels = pgTable(
     wishlistsID: integer('wishlists_id'),
   },
   (columns) => ({
+    deliveryFulfillmentOutboxIdIdx: index(
+      'payload_locked_documents_rels_delivery_fulfillment_outbox_id_id',
+    ).on(columns['delivery-fulfillment-outboxID']),
+    deliveryFulfillmentAttemptsIdIdx: index(
+      'payload_locked_documents_rels_delivery_fulfillment_attempts_id_',
+    ).on(columns['delivery-fulfillment-attemptsID']),
+    payloadJobsIdIdx: index('payload_locked_documents_rels_payload_jobs_id_idx').on(
+      columns['payload-jobsID'],
+    ),
+    appRatingsIdIdx: index('payload_locked_documents_rels_app_ratings_id_idx').on(
+      columns['app-ratingsID'],
+    ),
+    appRatingHistoryIdIdx: index('payload_locked_documents_rels_app_rating_history_id_idx').on(
+      columns['app-rating-historyID'],
+    ),
+    deliveryLocationHistoryIdIdx: index(
+      'payload_locked_documents_rels_delivery_location_history_id_idx',
+    ).on(columns['delivery-location-historyID']),
+    customerWalletsIdIdx: index('payload_locked_documents_rels_customer_wallets_id_idx').on(
+      columns['customer-walletsID'],
+    ),
+    walletTopupsIdIdx: index('payload_locked_documents_rels_wallet_topups_id_idx').on(
+      columns['wallet-topupsID'],
+    ),
+    walletLedgerEntriesIdIdx: index(
+      'payload_locked_documents_rels_wallet_ledger_entries_id_idx',
+    ).on(columns['wallet-ledger-entriesID']),
+    refundsIdIdx: index('payload_locked_documents_rels_refunds_id_idx').on(columns.refundsID),
     order: index('payload_locked_documents_rels_order_idx').on(columns.order),
     parentIdx: index('payload_locked_documents_rels_parent_idx').on(columns.parent),
     pathIdx: index('payload_locked_documents_rels_path_idx').on(columns.path),
@@ -3171,6 +4096,12 @@ export const payload_locked_documents_rels = pgTable(
     payload_locked_documents_rels_order_discounts_id_idx: index(
       'payload_locked_documents_rels_order_discounts_id_idx',
     ).on(columns['order-discountsID']),
+    payload_locked_documents_rels_coupons_id_idx: index(
+      'payload_locked_documents_rels_coupons_id_idx',
+    ).on(columns.couponsID),
+    payload_locked_documents_rels_coupon_redemptions_id_idx: index(
+      'payload_locked_documents_rels_coupon_redemptions_id_idx',
+    ).on(columns['coupon-redemptionsID']),
     payload_locked_documents_rels_reviews_id_idx: index(
       'payload_locked_documents_rels_reviews_id_idx',
     ).on(columns.reviewsID),
@@ -3240,6 +4171,56 @@ export const payload_locked_documents_rels = pgTable(
     payload_locked_documents_rels_wishlists_id_idx: index(
       'payload_locked_documents_rels_wishlists_id_idx',
     ).on(columns.wishlistsID),
+    deliveryFulfillmentOutboxFk: foreignKey({
+      columns: [columns['delivery-fulfillment-outboxID']],
+      foreignColumns: [delivery_fulfillment_outbox.id],
+      name: 'payload_locked_documents_rels_delivery_fulfillment_outbox_fk',
+    }).onDelete('cascade'),
+    deliveryFulfillmentAttemptsFk: foreignKey({
+      columns: [columns['delivery-fulfillment-attemptsID']],
+      foreignColumns: [delivery_fulfillment_attempts.id],
+      name: 'payload_locked_documents_rels_delivery_fulfillment_attempts_fk',
+    }).onDelete('cascade'),
+    payloadJobsFk: foreignKey({
+      columns: [columns['payload-jobsID']],
+      foreignColumns: [payload_jobs.id],
+      name: 'payload_locked_documents_rels_payload_jobs_fk',
+    }).onDelete('cascade'),
+    appRatingsFk: foreignKey({
+      columns: [columns['app-ratingsID']],
+      foreignColumns: [app_ratings.id],
+      name: 'payload_locked_documents_rels_app_ratings_fk',
+    }).onDelete('cascade'),
+    appRatingHistoryFk: foreignKey({
+      columns: [columns['app-rating-historyID']],
+      foreignColumns: [app_rating_history.id],
+      name: 'payload_locked_documents_rels_app_rating_history_fk',
+    }).onDelete('cascade'),
+    deliveryLocationHistoryFk: foreignKey({
+      columns: [columns['delivery-location-historyID']],
+      foreignColumns: [delivery_location_history.id],
+      name: 'payload_locked_documents_rels_delivery_location_history_fk',
+    }).onDelete('cascade'),
+    customerWalletsFk: foreignKey({
+      columns: [columns['customer-walletsID']],
+      foreignColumns: [customer_wallets.id],
+      name: 'payload_locked_documents_rels_customer_wallets_fk',
+    }).onDelete('cascade'),
+    walletTopupsFk: foreignKey({
+      columns: [columns['wallet-topupsID']],
+      foreignColumns: [wallet_topups.id],
+      name: 'payload_locked_documents_rels_wallet_topups_fk',
+    }).onDelete('cascade'),
+    walletLedgerEntriesFk: foreignKey({
+      columns: [columns['wallet-ledger-entriesID']],
+      foreignColumns: [wallet_ledger_entries.id],
+      name: 'payload_locked_documents_rels_wallet_ledger_entries_fk',
+    }).onDelete('cascade'),
+    refundsFk: foreignKey({
+      columns: [columns['refundsID']],
+      foreignColumns: [refunds.id],
+      name: 'payload_locked_documents_rels_refunds_fk',
+    }).onDelete('cascade'),
     parentFk: foreignKey({
       columns: [columns['parent']],
       foreignColumns: [payload_locked_documents.id],
@@ -3384,6 +4365,16 @@ export const payload_locked_documents_rels = pgTable(
       columns: [columns['order-discountsID']],
       foreignColumns: [order_discounts.id],
       name: 'payload_locked_documents_rels_order_discounts_fk',
+    }).onDelete('cascade'),
+    couponsIdFk: foreignKey({
+      columns: [columns['couponsID']],
+      foreignColumns: [coupons.id],
+      name: 'payload_locked_documents_rels_coupons_fk',
+    }).onDelete('cascade'),
+    'coupon-redemptionsIdFk': foreignKey({
+      columns: [columns['coupon-redemptionsID']],
+      foreignColumns: [coupon_redemptions.id],
+      name: 'payload_locked_documents_rels_coupon_redemptions_fk',
     }).onDelete('cascade'),
     reviewsIdFk: foreignKey({
       columns: [columns['reviewsID']],
@@ -3582,6 +4573,7 @@ export const payload_migrations = pgTable(
 export const system_settings = pgTable('system_settings', {
   id: serial('id').primaryKey(),
   maintenanceMode: boolean('maintenance_mode').default(false),
+  couponsEnabled: boolean('coupons_enabled').default(true),
   deliveryProvider: enum_system_settings_delivery_provider('delivery_provider')
     .notNull()
     .default('lalamove'),
@@ -4058,6 +5050,106 @@ export const relations_order_discounts = relations(order_discounts, ({ one }) =>
     references: [orders.id],
     relationName: 'order',
   }),
+  coupon: one(coupons, {
+    fields: [order_discounts.coupon],
+    references: [coupons.id],
+    relationName: 'coupon',
+  }),
+}))
+export const relations_coupons_allowed_payment_methods = relations(
+  coupons_allowed_payment_methods,
+  ({ one }) => ({
+    parent: one(coupons, {
+      fields: [coupons_allowed_payment_methods.parent],
+      references: [coupons.id],
+      relationName: 'allowed_payment_methods',
+    }),
+  }),
+)
+export const relations_coupons_time_windows_days = relations(
+  coupons_time_windows_days,
+  ({ one }) => ({
+    parent: one(coupons_time_windows, {
+      fields: [coupons_time_windows_days.parent],
+      references: [coupons_time_windows.id],
+      relationName: 'days',
+    }),
+  }),
+)
+export const relations_coupons_time_windows = relations(coupons_time_windows, ({ one, many }) => ({
+  _parentID: one(coupons, {
+    fields: [coupons_time_windows._parentID],
+    references: [coupons.id],
+    relationName: 'time_windows',
+  }),
+  days: many(coupons_time_windows_days, {
+    relationName: 'days',
+  }),
+}))
+export const relations_coupons_texts = relations(coupons_texts, ({ one }) => ({
+  parent: one(coupons, {
+    fields: [coupons_texts.parent],
+    references: [coupons.id],
+    relationName: '_texts',
+  }),
+}))
+export const relations_coupons_rels = relations(coupons_rels, ({ one }) => ({
+  parent: one(coupons, {
+    fields: [coupons_rels.parent],
+    references: [coupons.id],
+    relationName: '_rels',
+  }),
+  merchantsID: one(merchants, {
+    fields: [coupons_rels.merchantsID],
+    references: [merchants.id],
+    relationName: 'merchants',
+  }),
+  productsID: one(products, {
+    fields: [coupons_rels.productsID],
+    references: [products.id],
+    relationName: 'products',
+  }),
+  'product-categoriesID': one(prod_categories, {
+    fields: [coupons_rels['product-categoriesID']],
+    references: [prod_categories.id],
+    relationName: 'product-categories',
+  }),
+}))
+export const relations_coupons = relations(coupons, ({ one, many }) => ({
+  vendor: one(vendors, {
+    fields: [coupons.vendor],
+    references: [vendors.id],
+    relationName: 'vendor',
+  }),
+  allowed_payment_methods: many(coupons_allowed_payment_methods, {
+    relationName: 'allowed_payment_methods',
+  }),
+  time_windows: many(coupons_time_windows, {
+    relationName: 'time_windows',
+  }),
+  _texts: many(coupons_texts, {
+    relationName: '_texts',
+  }),
+  _rels: many(coupons_rels, {
+    relationName: '_rels',
+  }),
+}))
+export const relations_coupon_redemptions = relations(coupon_redemptions, ({ one }) => ({
+  coupon: one(coupons, {
+    fields: [coupon_redemptions.coupon],
+    references: [coupons.id],
+    relationName: 'coupon',
+  }),
+  order: one(orders, {
+    fields: [coupon_redemptions.order],
+    references: [orders.id],
+    relationName: 'order',
+  }),
+  customer: one(customers, {
+    fields: [coupon_redemptions.customer],
+    references: [customers.id],
+    relationName: 'customer',
+  }),
 }))
 export const relations_reviews = relations(reviews, ({ one }) => ({
   order: one(orders, {
@@ -4515,6 +5607,16 @@ export const relations_payload_locked_documents_rels = relations(
       references: [order_discounts.id],
       relationName: 'order-discounts',
     }),
+    couponsID: one(coupons, {
+      fields: [payload_locked_documents_rels.couponsID],
+      references: [coupons.id],
+      relationName: 'coupons',
+    }),
+    'coupon-redemptionsID': one(coupon_redemptions, {
+      fields: [payload_locked_documents_rels['coupon-redemptionsID']],
+      references: [coupon_redemptions.id],
+      relationName: 'coupon-redemptions',
+    }),
     reviewsID: one(reviews, {
       fields: [payload_locked_documents_rels.reviewsID],
       references: [reviews.id],
@@ -4703,6 +5805,7 @@ type DatabaseSchema = {
   enum_drivers_vehicle_type: typeof enum_drivers_vehicle_type
   enum_prod_categories_attributes_category_type: typeof enum_prod_categories_attributes_category_type
   enum_prod_categories_attributes_age_restriction: typeof enum_prod_categories_attributes_age_restriction
+  enum_products_approval_status: typeof enum_products_approval_status
   enum_products_product_type: typeof enum_products_product_type
   enum_products_catalog_visibility: typeof enum_products_catalog_visibility
   enum_cart_items_status: typeof enum_cart_items_status
@@ -4716,6 +5819,17 @@ type DatabaseSchema = {
   enum_driver_assignments_status: typeof enum_driver_assignments_status
   enum_delivery_bookings_status: typeof enum_delivery_bookings_status
   enum_order_discounts_type: typeof enum_order_discounts_type
+  enum_order_discounts_funded_by: typeof enum_order_discounts_funded_by
+  enum_order_discounts_source: typeof enum_order_discounts_source
+  enum_coupons_allowed_payment_methods: typeof enum_coupons_allowed_payment_methods
+  enum_coupons_time_windows_days: typeof enum_coupons_time_windows_days
+  enum_coupons_status: typeof enum_coupons_status
+  enum_coupons_discount_type: typeof enum_coupons_discount_type
+  enum_coupons_applies_to: typeof enum_coupons_applies_to
+  enum_coupons_merchant_scope: typeof enum_coupons_merchant_scope
+  enum_coupons_funded_by: typeof enum_coupons_funded_by
+  enum_coupon_redemptions_funded_by: typeof enum_coupon_redemptions_funded_by
+  enum_coupon_redemptions_status: typeof enum_coupon_redemptions_status
   enum_prod_attributes_type: typeof enum_prod_attributes_type
   enum_prod_variations_modifier_behavior_mode: typeof enum_prod_variations_modifier_behavior_mode
   enum_merchant_products_added_by: typeof enum_merchant_products_added_by
@@ -4740,6 +5854,15 @@ type DatabaseSchema = {
   enum_recent_views_item_type: typeof enum_recent_views_item_type
   enum_recent_views_source: typeof enum_recent_views_source
   enum_wishlists_item_type: typeof enum_wishlists_item_type
+  enum_wallet_ledger_entries_entry_type: typeof enum_wallet_ledger_entries_entry_type
+  enum_wallet_ledger_entries_source_type: typeof enum_wallet_ledger_entries_source_type
+  enum_delivery_fulfillment_outbox_status: typeof enum_delivery_fulfillment_outbox_status
+  enum_refunds_provider: typeof enum_refunds_provider
+  enum_refunds_reason_code: typeof enum_refunds_reason_code
+  enum_refunds_status: typeof enum_refunds_status
+  enum_wallet_topups_status: typeof enum_wallet_topups_status
+  enum_delivery_fulfillment_attempts_status: typeof enum_delivery_fulfillment_attempts_status
+  enum_payload_jobs_task_slug: typeof enum_payload_jobs_task_slug
   enum_system_settings_delivery_provider: typeof enum_system_settings_delivery_provider
   users_reset_password_tokens: typeof users_reset_password_tokens
   users_sessions: typeof users_sessions
@@ -4778,6 +5901,13 @@ type DatabaseSchema = {
   driver_assignments: typeof driver_assignments
   delivery_bookings: typeof delivery_bookings
   order_discounts: typeof order_discounts
+  coupons_allowed_payment_methods: typeof coupons_allowed_payment_methods
+  coupons_time_windows_days: typeof coupons_time_windows_days
+  coupons_time_windows: typeof coupons_time_windows
+  coupons: typeof coupons
+  coupons_texts: typeof coupons_texts
+  coupons_rels: typeof coupons_rels
+  coupon_redemptions: typeof coupon_redemptions
   reviews: typeof reviews
   prod_attributes: typeof prod_attributes
   prod_attribute_terms: typeof prod_attribute_terms
@@ -4802,6 +5932,17 @@ type DatabaseSchema = {
   recent_views: typeof recent_views
   wishlists: typeof wishlists
   payload_locked_documents: typeof payload_locked_documents
+  customer_wallets: typeof customer_wallets
+  wallet_ledger_entries: typeof wallet_ledger_entries
+  payload_jobs_stats: typeof payload_jobs_stats
+  delivery_location_history: typeof delivery_location_history
+  delivery_fulfillment_outbox: typeof delivery_fulfillment_outbox
+  refunds: typeof refunds
+  app_ratings: typeof app_ratings
+  wallet_topups: typeof wallet_topups
+  delivery_fulfillment_attempts: typeof delivery_fulfillment_attempts
+  payload_jobs: typeof payload_jobs
+  app_rating_history: typeof app_rating_history
   payload_locked_documents_rels: typeof payload_locked_documents_rels
   payload_preferences: typeof payload_preferences
   payload_preferences_rels: typeof payload_preferences_rels
@@ -4844,6 +5985,13 @@ type DatabaseSchema = {
   relations_driver_assignments: typeof relations_driver_assignments
   relations_delivery_bookings: typeof relations_delivery_bookings
   relations_order_discounts: typeof relations_order_discounts
+  relations_coupons_allowed_payment_methods: typeof relations_coupons_allowed_payment_methods
+  relations_coupons_time_windows_days: typeof relations_coupons_time_windows_days
+  relations_coupons_time_windows: typeof relations_coupons_time_windows
+  relations_coupons_texts: typeof relations_coupons_texts
+  relations_coupons_rels: typeof relations_coupons_rels
+  relations_coupons: typeof relations_coupons
+  relations_coupon_redemptions: typeof relations_coupon_redemptions
   relations_reviews: typeof relations_reviews
   relations_prod_attributes: typeof relations_prod_attributes
   relations_prod_attribute_terms: typeof relations_prod_attribute_terms

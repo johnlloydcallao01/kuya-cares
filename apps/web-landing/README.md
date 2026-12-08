@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Spa Central Massage
 
-## Getting Started
+The public website for Spa Central Massage, also operating as Central Massage
+and Spa. The site presents professional home, condominium and hotel massage
+services across Metro Manila.
 
-First, run the development server:
+## Local development
+
+From the monorepo root:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm --dir apps/web-landing dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs on [http://localhost:3003](http://localhost:3003).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `/` — Home and holiday promotion
+- `/services` — Massage styles and additional treatments
+- `/pricing` — Rates, promotion and booking conditions
+- `/about` — Business overview
+- `/service-areas` — Metro Manila coverage
+- `/contact` — Phone details and booking request form
+- `/faq` — Booking and service questions
+- `/privacy-policy` and `/terms` — Website and booking information
 
-## Learn More
+## Booking requests
 
-To learn more about Next.js, take a look at the following resources:
+The contact page submits booking requests to the CMS endpoint at
+`{NEXT_PUBLIC_API_URL}/spa-central/booking-request`. The CMS validates the
+request and sends a Resend email to the Spa Central Massage inbox; booking
+details and Resend credentials are not handled by this app's server. A request
+is not an appointment until Spa Central Massage confirms it directly.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+For local development, set `NEXT_PUBLIC_API_URL=http://localhost:3001/api` in
+`.env.local` and run the CMS locally. In production, set it to
+`https://cms.kuyacares.com/api`. Resend credentials and Spa booking email
+settings belong only in the CMS server environment. The form includes
+client-side validation; the CMS validates submissions, checks allowed origins,
+applies a honeypot and rate limit, and sends the email.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The locally bundled hero photo is illustrative stock imagery, not a photo of
+the Spa Central Massage team. Replace it with approved business photography
+before launch if available.
 
-## Deploy on Vercel
+## Validation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pnpm --dir apps/web-landing type-check
+pnpm --dir apps/web-landing lint
+pnpm --dir apps/web-landing build
+```

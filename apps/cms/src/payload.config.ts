@@ -1,5 +1,6 @@
 // storage-adapter-import-placeholder
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { preserveExistingSchema } from './db/preserveExistingSchema'
 import { payloadCloudPlugin } from '@payloadcms/payload-cloud'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
@@ -15,6 +16,7 @@ import { merchantLocationBasedProductCategoriesHandler } from './endpoints/merch
 import { effectiveModifiersHandler } from './endpoints/effectiveModifiers'
 import { merchantProductDetailHandler } from './endpoints/merchantProductDetail'
 import { sendOrderHelp } from './endpoints/sendOrderHelp'
+import { spaBookingRequestHandler } from './endpoints/spaBookingRequest'
 import { paymongoWebhook } from './endpoints/paymongoWebhook'
 import { deliveryQuoteHandler } from './endpoints/deliveryQuote'
 import { deliveryBookHandler } from './endpoints/deliveryBook'
@@ -178,6 +180,9 @@ export default buildConfig({
     process.env.WEB_PROD_URL,
     // Local web app development
     process.env.WEB_LOCAL_URL,
+    // Spa Central Massage website
+    process.env.SPA_WEB_PROD_URL,
+    process.env.SPA_WEB_LOCAL_URL,
     // Local driver app development
     process.env.WEB_DRIVER_LOCAL_URL,
     // Local mobile customer app development
@@ -190,6 +195,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
+    beforeSchemaInit: [preserveExistingSchema],
     pool: {
       connectionString: process.env.DATABASE_URI || '',
       max: Math.min(8, parseInt(process.env.DATABASE_POOL_MAX || '8')),
@@ -848,6 +854,12 @@ export default buildConfig({
       path: '/support/order-help',
       method: 'post',
       handler: sendOrderHelp,
+    },
+
+    {
+      path: '/spa-central/booking-request',
+      method: 'post',
+      handler: spaBookingRequestHandler,
     },
 
     {

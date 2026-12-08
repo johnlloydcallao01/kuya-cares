@@ -9,19 +9,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        primary: "var(--primary)",
-        "primary-dark": "var(--primary-dark)",
-        secondary: "var(--secondary)",
-        accent: "var(--accent)",
-        success: "var(--success)",
-        warning: "var(--warning)",
-        error: "var(--error)",
+        background: "var(--paper)",
+        foreground: "var(--ink)",
+        primary: "var(--forest)",
+        "primary-dark": "var(--forest-dark)",
+        secondary: "var(--paper-deep)",
+        accent: "var(--gold)",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        display: ["var(--font-poppins)", "sans-serif"],
+        sans: ["var(--sans)"],
+        display: ["var(--serif)"],
       },
     },
   },
