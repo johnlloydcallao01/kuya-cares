@@ -1,31 +1,28 @@
-﻿'use client';
+'use client';
 
 import Image from '@/components/ui/ImageWrapper';
 import LocationMerchantCard from '@/components/cards/LocationMerchantCard';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  LocationBasedMerchantService,
   type LocationBasedMerchant,
   type Media,
-  getCurrentCustomerId,
-  getLocationBasedMerchants,
-  getBrowsingMerchants,
+  getActiveAddressNamesForMerchants,
+  sortMerchantsByRecentlyUpdated,
 } from '@encreasl/client-services';
-import { useAddressChange } from '@/hooks/useAddressChange';
-import { clearAllLocationCaches } from '@/lib/clear-location-caches';
-import { getShowAll, useShowAll } from '@/lib/show-all';
 import {
   getWishlistMerchantIdsForCurrentUser,
   addMerchantToWishlist,
   removeMerchantFromWishlist,
 } from '@/lib/client-services/wishlist-service';
+import { useAddressChange } from '@/hooks/useAddressChange';
 import { toast } from 'react-hot-toast';
 
 interface LocationBasedMerchantsProps {
+  customerId?: string;
   limit?: number;
   categoryId?: string | null;
-  /** undefined = identity still resolving (wait, no fetch); string|null = resolved. */
-  customerId?: string | null;
 }
 
 // Location-based Merchant Card Skeleton
@@ -73,10 +70,8 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
   // Get vendor logo URL
   const vendorLogoUrl = getImageUrl(merchant.vendor?.logo);
 
-  // Format distance display (explicit 0km for same-spot merchants)
-  const formatDistance = (distanceKm: number): string | null => {
-    if (typeof distanceKm !== 'number') return null;
-    if (distanceKm <= 0) return '0km';
+  // Format distance display
+  const formatDistance = (distanceKm: number): string => {
     if (distanceKm < 1) {
       return `${Math.round(distanceKm * 1000)}m`;
     }
@@ -104,7 +99,6 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
               src={thumbnailImageUrl}
               alt={altText}
               fill
-              sizes="(max-width: 650px) 75vw, (max-width: 1024px) 30vw, (max-width: 1280px) 25vw, 320px"
               className="object-cover rounded-lg"
               onError={(e) => {
                 e.currentTarget.src = '/placeholder-merchant.jpg';
@@ -117,18 +111,15 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
               src="/placeholder-merchant.jpg"
               alt="Merchant placeholder"
               fill
-              sizes="(max-width: 650px) 75vw, (max-width: 1024px) 30vw, (max-width: 1280px) 25vw, 320px"
               className="object-cover rounded-lg"
             />
           </div>
         )}
 
-        {/* Distance Badge - hidden when browsing without an address */}
-        {formatDistance(merchant.distanceKm) && (
-          <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded-full backdrop-blur-sm">
-            {formatDistance(merchant.distanceKm)}
-          </div>
-        )}
+        {/* Distance Badge */}
+        <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded-full backdrop-blur-sm">
+          {formatDistance(merchant.distanceKm)}
+        </div>
 
         {/* Wishlist Heart - top-right, white circular background */}
         <button
@@ -141,19 +132,27 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
         >
           <i
             className={`fas fa-heart text-[16px]`}
-            style={{ color: isWishlisted ? '#239459' : '#ffffff', WebkitTextStroke: '2px #333' }}
+            style={{ color: isWishlisted ? '#f3a823' : '#ffffff', WebkitTextStroke: '2px #333' }}
           ></i>
         </button>
 
         {/* Vendor Logo Overlay - Professional delivery platform style */}
         {vendorLogoUrl && (
-          <div className="absolute -bottom-4 left-0 w-12 h-12 bg-white rounded-full shadow-lg border-2 border-white overflow-hidden">
-            <Image
+          <div className="absolute -bottom-4 left-0 w-12 h-12 bg-white rounded-full shadow-lg border-2 border-white">
+            { }
+            <img
               src={vendorLogoUrl}
               alt={`${merchant.vendor?.businessName || 'Vendor'} logo`}
-              fill
-              sizes="48px"
-              className="object-contain rounded-full"
+              className="w-full h-full object-contain rounded-full"
+              loading="lazy"
+              onError={(e) => {
+                // Hide logo on error
+                const target = e.target as HTMLImageElement;
+                const parent = target.parentElement;
+                if (parent) {
+                  parent.style.display = 'none';
+                }
+              }}
             />
           </div>
         )}
@@ -171,33 +170,11 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
           </p>
         )}
 
-        {(() => {
-          const user = (merchant.vendor as { user?: unknown } | null | undefined)?.user;
-          if (!user || typeof user !== 'object') return null;
-          const record = user as Record<string, unknown>;
-          const first =
-            (record.firstName as string | undefined) ??
-            (record.first_name as string | undefined) ??
-            '';
-          const last =
-            (record.lastName as string | undefined) ??
-            (record.last_name as string | undefined) ??
-            '';
-          const full = `${String(first ?? '')} ${String(last ?? '')}`.trim();
-          if (!full) return null;
-          return (
-            <p className="text-[11px] text-gray-400 line-clamp-1">
-              <i className="fas fa-user mr-1" />
-              by {full}
-            </p>
-          );
-        })()}
-
         {/* Rating and Orders */}
         <div className="flex items-center gap-2 text-sm text-gray-500">
           {merchant.metrics?.averageRating && (
             <div className="flex items-center gap-1">
-              <span className="text-yellow-400">â˜…</span>
+              <span className="text-yellow-400">★</span>
               <span>{merchant.metrics.averageRating.toFixed(1)}</span>
             </div>
           )}
@@ -206,26 +183,25 @@ function LocationMerchantCardLegacy({ merchant, isWishlisted = false, onToggleWi
           )}
         </div>
 
-        {/* Delivery Time - hidden when unknown (address-free browsing) */}
-        {!!merchant.estimatedDeliveryTime && String(merchant.estimatedDeliveryTime).trim() !== '' && (
-          <div className="text-sm text-gray-600">
-            <span className="font-medium">
-              {merchant.estimatedDeliveryTime} min delivery
-            </span>
-          </div>
-        )}
+        {/* Delivery Time */}
+        <div className="text-sm text-gray-600">
+          <span className="font-medium">
+            {merchant.estimatedDeliveryTime} min delivery
+          </span>
+        </div>
       </div>
     </div>
   );
 }
 
 // Main LocationBasedMerchants Component
-export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: customerIdProp }: LocationBasedMerchantsProps) {
-  const [resolvedCustomerId, setResolvedCustomerId] = useState<string | null>(customerIdProp ?? null);
+export function LocationBasedMerchants({ customerId, limit = 9999, categoryId }: LocationBasedMerchantsProps) {
   const router = useRouter();
+  const [addressMap, setAddressMap] = useState<Record<string, string>>({});
   const [merchants, setMerchants] = useState<LocationBasedMerchant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [resolvedCustomerId, setResolvedCustomerId] = useState<string | null>(customerId || null);
 
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const toggleWishlist = useCallback((id: string | number) => {
@@ -295,53 +271,69 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
   const animationRef = useRef<number | null>(null);
   const boundsCalculatedRef = useRef(false);
 
-  // Location-based fetch (tap2go parity): customerId-gated, empty for
-  // guests without a delivery location — unless Show-All scope is on,
-  // which browses everything with no location gate.
-  const [showAll] = useShowAll();
+  // Fastest Delivery carousel independent states
+  const [isDraggingFast, setIsDraggingFast] = useState(false);
+  const [startXFast, setStartXFast] = useState(0);
+  const [currentXFast, setCurrentXFast] = useState(0);
+  const [translateXFast, setTranslateXFast] = useState(0);
+  const [startTranslateXFast, setStartTranslateXFast] = useState(0);
+  const [lastTimeFast, setLastTimeFast] = useState(0);
+  const [velocityXFast, setVelocityXFast] = useState(0);
+  const [maxTranslateFast, setMaxTranslateFast] = useState(0);
+  const carouselRefFast = useRef<HTMLDivElement>(null);
+  const animationRefFast = useRef<number | null>(null);
+  const boundsCalculatedRefFast = useRef(false);
 
-  const fetchLocationBasedMerchants = useCallback(async (cid: string | null) => {
+  // Helper: build headers with API key
+  const buildHeaders = useCallback((): Record<string, string> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
+    if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
+    return headers;
+  }, []);
+
+  // Fetch active address name for a single merchant with fallback by coordinates
+  const fetchAndSetActiveAddresses = useCallback(async (list: LocationBasedMerchant[]) => {
+    if (!list || list.length === 0) return;
+    const map = await getActiveAddressNamesForMerchants(list);
+    let changed = false;
+    const next: Record<string, string> = { ...addressMap };
+    for (const id of Object.keys(map)) {
+      const name = map[id];
+      if (name && (!next[id] || next[id] !== name)) {
+        next[id] = name;
+        changed = true;
+      }
+    }
+    if (changed) setAddressMap(next);
+  }, [addressMap]);
+
+  // Function to fetch merchants
+  const fetchLocationBasedMerchants = useCallback(async (customerIdToUse: string) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const scopeAll = getShowAll();
-      if (scopeAll) {
-        const locationMerchants = await getBrowsingMerchants({
-          customerId: cid ?? undefined,
-          limit,
-          categoryId: categoryId || undefined,
-        });
-        setMerchants(locationMerchants);
-        return;
-      }
-      if (!cid) {
-        setMerchants([]);
-        return;
-      }
-      const locationMerchants = await getLocationBasedMerchants({
-        customerId: cid,
+      const locationMerchants = await LocationBasedMerchantService.getLocationBasedMerchants({
+        customerId: customerIdToUse,
         limit,
         categoryId: categoryId || undefined,
       });
       setMerchants(locationMerchants);
+      fetchAndSetActiveAddresses(locationMerchants);
     } catch (err) {
-      // NO_ACTIVE_ADDRESS is an expected UX state (member without a usable
-      // address) — friendly empty list, never the error panel. Only genuine
-      // failures (network, 401/403, geospatial outage) surface an error.
-      const code = (err as Error & { code?: string })?.code;
-      if (code === 'NO_ACTIVE_ADDRESS') {
-        setMerchants([]);
-        setError(null);
-        return;
-      }
-      console.error('Error fetching merchants:', err);
+      console.error('❌ Error fetching location-based merchants:', err);
       setError('Failed to load merchants. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [limit, categoryId]);
+  }, [limit, categoryId, fetchAndSetActiveAddresses]);
 
+
+  // Parse update timestamp robustly from updatedAt/createdAt
+  const fastestMerchants = React.useMemo(() => {
+    return sortMerchantsByRecentlyUpdated(merchants);
+  }, [merchants]);
 
   // Viewport width tracking for responsive grid sizing (>1024px)
   const [viewportWidth, setViewportWidth] = useState<number>(typeof window !== 'undefined' ? window.innerWidth : 0);
@@ -353,6 +345,7 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
 
   // Show-more counters for desktop grids
   const [nearbyVisibleCount, setNearbyVisibleCount] = useState<number>(0);
+  const [newlyVisibleCount, setNewlyVisibleCount] = useState<number>(0);
 
   const getGridStep = useCallback((w: number) => {
     if (w > 1120) return 8;
@@ -369,13 +362,22 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
         const base = Math.max(prev, step);
         return Math.min(base, merchants.length);
       });
+      setNewlyVisibleCount(prev => {
+        const base = Math.max(prev, step);
+        return Math.min(base, fastestMerchants.length);
+      });
     }
-  }, [categoryId, viewportWidth, merchants.length, getGridStep]);
+  }, [categoryId, viewportWidth, merchants.length, fastestMerchants.length, getGridStep]);
 
   const showMoreNearby = useCallback(() => {
     const step = getGridStep(viewportWidth);
     if (step > 0) setNearbyVisibleCount(c => Math.min(c + step, merchants.length));
   }, [getGridStep, viewportWidth, merchants.length]);
+
+  const showMoreNewly = useCallback(() => {
+    const step = getGridStep(viewportWidth);
+    if (step > 0) setNewlyVisibleCount(c => Math.min(c + step, fastestMerchants.length));
+  }, [getGridStep, viewportWidth, fastestMerchants.length]);
 
   // Helpers for carousel physics
   const getItemWidth = useCallback(() => {
@@ -387,6 +389,7 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
   }, []);
 
   const GAP_WIDTH = 10; // spacing between merchant cards in carousel
+  const MOBILE_CAROUSEL_LIMIT = 8; // limit items shown in mobile carousels
 
   const getMaxTranslate = useCallback(() => {
     if (!carouselRef.current) return 0;
@@ -395,12 +398,33 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
 
     const containerWidth = container.getBoundingClientRect().width - 0; // account for padding (0px left + 0px right)
     const itemWidth = getItemWidth();
-    const totalItems = merchants.length;
+    const totalItems = Math.min(merchants.length, MOBILE_CAROUSEL_LIMIT);
     const gaps = Math.max(totalItems - 1, 0);
     const totalContentWidth = (totalItems * itemWidth) + (gaps * GAP_WIDTH);
 
     return Math.max(0, totalContentWidth - containerWidth);
   }, [merchants.length, getItemWidth]);
+
+  // Fastest Delivery carousel helpers
+  const getItemWidthFast = useCallback(() => {
+    if (!carouselRefFast.current) return 280;
+    const firstChild = carouselRefFast.current.children[0] as HTMLElement | undefined;
+    if (!firstChild) return 280;
+    const rect = firstChild.getBoundingClientRect();
+    return rect.width || 280;
+  }, []);
+
+  const getMaxTranslateFast = useCallback(() => {
+    if (!carouselRefFast.current) return 0;
+    const container = carouselRefFast.current.parentElement;
+    if (!container) return 0;
+    const containerWidth = container.getBoundingClientRect().width - 0;
+    const itemWidth = getItemWidthFast();
+    const totalItems = Math.min(fastestMerchants.length, MOBILE_CAROUSEL_LIMIT);
+    const gaps = Math.max(totalItems - 1, 0);
+    const totalContentWidth = (totalItems * itemWidth) + (gaps * GAP_WIDTH);
+    return Math.max(0, totalContentWidth - containerWidth);
+  }, [fastestMerchants.length, getItemWidthFast]);
 
   const animateToPosition = useCallback((targetX: number, duration = 400) => {
     const startPos = translateX;
@@ -422,6 +446,26 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     animate();
   }, [translateX]);
 
+  const animateToPositionFast = useCallback((targetX: number, duration = 400) => {
+    const startPos = translateXFast;
+    const distance = targetX - startPos;
+    const startTime = Date.now();
+
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const current = startPos + distance * easeOut;
+      setTranslateXFast(current);
+      if (progress < 1) {
+        animationRefFast.current = requestAnimationFrame(animate);
+      }
+    };
+
+    if (animationRefFast.current) cancelAnimationFrame(animationRefFast.current);
+    animate();
+  }, [translateXFast]);
+
   const scrollLeft = useCallback(() => {
     const swipeDistance = (getItemWidth() + GAP_WIDTH) * 1.2;
     const newPosition = Math.max(0, translateX - swipeDistance);
@@ -434,6 +478,18 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     animateToPosition(newPosition, 400);
   }, [translateX, animateToPosition, maxTranslate, getItemWidth]);
 
+  const scrollLeftFast = useCallback(() => {
+    const swipeDistance = (getItemWidthFast() + GAP_WIDTH) * 1.2;
+    const newPosition = Math.max(0, translateXFast - swipeDistance);
+    animateToPositionFast(newPosition, 400);
+  }, [translateXFast, animateToPositionFast, getItemWidthFast]);
+
+  const scrollRightFast = useCallback(() => {
+    const swipeDistance = (getItemWidthFast() + GAP_WIDTH) * 1.2;
+    const newPosition = Math.min(-maxTranslateFast, translateXFast + swipeDistance);
+    animateToPositionFast(newPosition, 400);
+  }, [translateXFast, animateToPositionFast, maxTranslateFast, getItemWidthFast]);
+
   const handleStart = (clientX: number) => {
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
     setIsDragging(true);
@@ -442,6 +498,16 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     setStartTranslateX(translateX);
     setLastTime(Date.now());
     setVelocityX(0);
+  };
+
+  const handleStartFast = (clientX: number) => {
+    if (animationRefFast.current) cancelAnimationFrame(animationRefFast.current);
+    setIsDraggingFast(true);
+    setStartXFast(clientX);
+    setCurrentXFast(clientX);
+    setStartTranslateXFast(translateXFast);
+    setLastTimeFast(Date.now());
+    setVelocityXFast(0);
   };
 
   const handleMove = useCallback((clientX: number) => {
@@ -465,6 +531,27 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     setTranslateX(bounded);
   }, [isDragging, startX, startTranslateX, currentX, lastTime, maxTranslate]);
 
+  const handleMoveFast = useCallback((clientX: number) => {
+    if (!isDraggingFast) return;
+    const currentTime = Date.now();
+    const deltaTime = currentTime - lastTimeFast;
+    const deltaX = clientX - currentXFast;
+    if (deltaTime > 0) setVelocityXFast(deltaX / deltaTime);
+    setCurrentXFast(clientX);
+    setLastTimeFast(currentTime);
+    const dragDistance = clientX - startXFast;
+    const newTranslate = startTranslateXFast + dragDistance;
+
+    let bounded = newTranslate;
+    if (newTranslate > 0) {
+      bounded = newTranslate * 0.3;
+    } else if (newTranslate < -maxTranslateFast) {
+      const overflow = newTranslate + maxTranslateFast;
+      bounded = -maxTranslateFast + overflow * 0.3;
+    }
+    setTranslateXFast(bounded);
+  }, [isDraggingFast, startXFast, startTranslateXFast, currentXFast, lastTimeFast, maxTranslateFast]);
+
   const handleEnd = useCallback(() => {
     if (!isDragging) return;
     setIsDragging(false);
@@ -474,59 +561,63 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     animateToPosition(finalPos, 400);
   }, [isDragging, velocityX, translateX, maxTranslate, animateToPosition]);
 
-  // Resolve customer (prop wins, else session) then location fetch.
-  // Delivery address change clears + refetches (tap2go parity).
-  // Show-All toggle refetches under the new scope.
-  // Single-resolution (§docs/performance.md §24): page resolves identity
-  // once; undefined prop means "still waiting" — skip, don't re-resolve.
-  useEffect(() => {
-    if (customerIdProp === undefined) return;
-    let active = true;
-    (async () => {
-      const cid = customerIdProp;
-      if (!active) return;
-      setResolvedCustomerId(cid);
-      fetchLocationBasedMerchants(cid);
-    })();
-    return () => { active = false; };
-  }, [customerIdProp, fetchLocationBasedMerchants, showAll]);
+  const handleEndFast = useCallback(() => {
+    if (!isDraggingFast) return;
+    setIsDraggingFast(false);
+    const momentum = velocityXFast * 200;
+    let finalPos = translateXFast + momentum;
+    finalPos = Math.max(-maxTranslateFast, Math.min(0, finalPos));
+    animateToPositionFast(finalPos, 400);
+  }, [isDraggingFast, velocityXFast, translateXFast, maxTranslateFast, animateToPositionFast]);
 
-  useAddressChange(() => {
-    // Bust first: keys are customerId-scoped, so a refetch alone would hit
-    // the old address's cached rows.
-    clearAllLocationCaches();
-    getCurrentCustomerId()
-      .catch(() => null)
-      .then((cid) => {
-        setResolvedCustomerId(cid);
-        fetchLocationBasedMerchants(cid);
-      });
+  // Listen for address changes and refetch merchants
+  useAddressChange((addressId: string) => {
+    if (resolvedCustomerId) {
+      
+      // Clear the cache first to ensure fresh data
+      LocationBasedMerchantService.clearCache(resolvedCustomerId);
+      
+      fetchLocationBasedMerchants(resolvedCustomerId);
+    } else {
+    }
   });
 
-  // Companion-customer race: AuthContext provisions the customers row async
-  // (void, best-effort) while the page resolves identity once. A fresh
-  // member can resolve to null before the row exists and would otherwise
-  // sit on an empty list until reload. Re-resolve when provisioning
-  // settles; the fetch is cache/singleflight-guarded so existing sessions
-  // just hit cache.
+  // Effect to resolve customer ID if not provided
   useEffect(() => {
-    const onProvisionSettled = () => {
-      getCurrentCustomerId()
-        .catch(() => null)
-        .then((cid) => {
-          setResolvedCustomerId(cid);
-          fetchLocationBasedMerchants(cid);
-        });
+    const resolveCustomerId = async () => {
+      if (customerId) {
+        setResolvedCustomerId(customerId);
+        return;
+      }
+
+      try {
+        const currentCustomerId = await LocationBasedMerchantService.getCurrentCustomerId();
+        
+        if (currentCustomerId) {
+          setResolvedCustomerId(currentCustomerId);
+        } else {
+          console.error('❌ No customer ID available');
+          setError('Customer ID is required for location-based merchants');
+          setIsLoading(false);
+        }
+      } catch (err) {
+        console.error('❌ Error resolving customer ID:', err);
+        setError('Failed to resolve customer information');
+        setIsLoading(false);
+      }
     };
-    window.addEventListener('auth:customer_provisioned', onProvisionSettled);
-    window.addEventListener('auth:login_success', onProvisionSettled);
-    window.addEventListener('auth:session_restored', onProvisionSettled);
-    return () => {
-      window.removeEventListener('auth:customer_provisioned', onProvisionSettled);
-      window.removeEventListener('auth:login_success', onProvisionSettled);
-      window.removeEventListener('auth:session_restored', onProvisionSettled);
-    };
-  }, [fetchLocationBasedMerchants]);
+
+    resolveCustomerId();
+  }, [customerId]);
+
+  // Effect to fetch merchants when customer ID is resolved
+  useEffect(() => {
+    if (!resolvedCustomerId) {
+      return;
+    }
+
+    fetchLocationBasedMerchants(resolvedCustomerId);
+  }, [resolvedCustomerId, fetchLocationBasedMerchants]);
 
   // Calculate bounds when merchants change or component mounts (for carousel)
   useEffect(() => {
@@ -542,6 +633,20 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     }
   }, [merchants.length, getMaxTranslate, translateX]);
 
+  // Calculate bounds for Fastest Delivery carousel
+  useEffect(() => {
+    const calculateBoundsFast = () => {
+      const newMaxFast = getMaxTranslateFast();
+      setMaxTranslateFast(newMaxFast);
+      if (translateXFast < -newMaxFast) setTranslateXFast(-newMaxFast);
+      boundsCalculatedRefFast.current = true;
+    };
+    if (fastestMerchants.length > 0) {
+      const timer = setTimeout(calculateBoundsFast, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [fastestMerchants.length, getMaxTranslateFast, translateXFast]);
+
   // Handle window resize for carousel bounds
   useEffect(() => {
     const handleResize = () => {
@@ -552,6 +657,17 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [getMaxTranslate, translateX, animateToPosition]);
+
+  // Handle window resize for Fastest Delivery carousel bounds
+  useEffect(() => {
+    const handleResizeFast = () => {
+      const newMaxFast = getMaxTranslateFast();
+      setMaxTranslateFast(newMaxFast);
+      if (translateXFast < -newMaxFast) animateToPositionFast(-newMaxFast);
+    };
+    window.addEventListener('resize', handleResizeFast);
+    return () => window.removeEventListener('resize', handleResizeFast);
+  }, [getMaxTranslateFast, translateXFast, animateToPositionFast]);
 
   // Global mouse events to continue drag outside element
   useEffect(() => {
@@ -567,29 +683,41 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
     }
   }, [isDragging, handleMove, handleEnd]);
 
-  // Skeleton only on true first paint (§docs/performance.md §24): background
-  // revalidations (address change / show-all toggle) keep rows, no flash.
-  if (isLoading && merchants.length === 0) {
+  // Global mouse events for Fastest Delivery carousel
+  useEffect(() => {
+    if (isDraggingFast) {
+      const handleGlobalMouseMove = (e: MouseEvent) => handleMoveFast(e.clientX);
+      const handleGlobalMouseUp = () => handleEndFast();
+      document.addEventListener('mousemove', handleGlobalMouseMove, { passive: false });
+      document.addEventListener('mouseup', handleGlobalMouseUp);
+      return () => {
+        document.removeEventListener('mousemove', handleGlobalMouseMove);
+        document.removeEventListener('mouseup', handleGlobalMouseUp);
+      };
+    }
+  }, [isDraggingFast, handleMoveFast, handleEndFast]);
+
+  if (isLoading) {
     return (
       <section className="py-4 bg-white">
         <div className="w-full px-2.5">
           <div className="mb-[15px]">
             <div className="flex items-center justify-between">
               <h2 className="text-[1.2rem] font-bold text-gray-900">
-                Merchants
+                Nearby Restaurants
               </h2>
               <span
                 role="button"
                 tabIndex={0}
-                aria-label="View all merchants"
-                onClick={() => router.push('/merchants')}
+                aria-label="View all nearby restaurants"
+                onClick={() => router.push('/nearby-restaurants')}
                 className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
               >
                 <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
               </span>
             </div>
             <p className="text-gray-600">
-              Loading merchants...
+              Loading merchants near your location...
             </p>
           </div>
           
@@ -609,6 +737,46 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
               ))}
             </div>
           </div>
+
+          {!categoryId && (
+            <>
+              <div className="mb-[15px] mt-[30px]">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[1.2rem] font-bold text-gray-900">
+                    Newly Updated
+                  </h2>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="View all newly updated restaurants"
+                    onClick={() => router.push('/newly-updated')}
+                    className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
+                  >
+                    <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
+                  </span>
+                </div>
+                <p className="text-gray-600">
+                  Loading newly updated merchants...
+                </p>
+              </div>
+
+              <div className="hidden min-[1025px]:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <LocationMerchantCardSkeleton key={index} />
+                ))}
+              </div>
+
+              <div className="block min-[1025px]:hidden overflow-hidden px-0">
+                <div className="flex" style={{ gap: `${GAP_WIDTH}px` }}>
+                  {Array.from({ length: 6 }).map((_, index) => (
+                    <div key={index} className="w-[75%] min-[650px]:w-[30%] flex-shrink-0">
+                      <LocationMerchantCardSkeleton />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </section>
     );
@@ -621,14 +789,14 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
           <div className="mb-[15px]">
             <div className="flex items-center justify-between">
               <h2 className="text-[1.2rem] font-bold text-gray-900">
-                Merchants
+                Nearby Restaurants
               </h2>
               {merchants && merchants.length > 8 && (
                 <span
                   role="button"
                   tabIndex={0}
-                  aria-label="View all merchants"
-                  onClick={() => router.push('/merchants')}
+                  aria-label="View all nearby restaurants"
+                  onClick={() => router.push('/nearby-restaurants')}
                   className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
                 >
                   <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
@@ -636,7 +804,7 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
               )}
             </div>
             <p className="text-gray-600">
-              Browse merchants
+              Merchants near your location with delivery information
             </p>
           </div>
           
@@ -671,23 +839,23 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
           <div className="mb-[15px]">
             <div className="flex items-center justify-between">
               <h2 className="text-[1.2rem] font-bold text-gray-900">
-                Merchants
+                Nearby Restaurants
               </h2>
               <span
                 role="button"
                 tabIndex={0}
-                aria-label="View all merchants"
-                onClick={() => router.push('/merchants')}
+                aria-label="View all nearby restaurants"
+                onClick={() => router.push('/nearby-restaurants')}
                 className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
               >
                 <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
               </span>
             </div>
             <p className="text-gray-600">
-              Browse merchants
+              Merchants near your location with delivery information
             </p>
           </div>
-
+          
           <div className="text-center py-12">
             <div className="text-gray-400 mb-4">
               <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -696,10 +864,10 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
               </svg>
             </div>
             <h3 className="text-lg font-medium text-gray-900 mb-2">
-              No merchants found
+              No merchants found in your area
             </h3>
             <p className="text-gray-600">
-              Check back later.
+              Try expanding your search radius or check back later.
             </p>
           </div>
         </div>
@@ -712,18 +880,14 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
       <div className="w-full px-2.5">
         <div className="mb-[15px] flex items-center justify-between">
           <h2 className="text-[1.2rem] font-bold text-gray-900">
-            {categoryId
-              ? String(categoryId).toLowerCase() === 'uncategorized'
-                ? 'Uncategorized'
-                : 'Filtered Merchants'
-              : 'Merchants'}
+            {categoryId ? 'Filtered Restaurants' : 'Nearby Restaurants'}
           </h2>
           {!categoryId && merchants.length > 8 && (
             <span
               role="button"
               tabIndex={0}
-              aria-label="View all merchants"
-              onClick={() => router.push('/merchants')}
+              aria-label="View all nearby restaurants"
+              onClick={() => router.push('/nearby-restaurants')}
               className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
             >
               <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
@@ -738,8 +902,8 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
               merchant={merchant}
               isWishlisted={wishlistIds.has(String(merchant.id))}
               onToggleWishlist={toggleWishlist}
-              hideDistance={showAll}
-                          />
+              addressName={addressMap[merchant.id] || null}
+            />
           ))}
         </div>
 
@@ -780,14 +944,14 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
                 pointerEvents: 'none'
               }}
             >
-              {merchants.map((merchant) => (
+              {merchants.slice(0, 8).map((merchant) => (
                 <div key={merchant.id} className="flex-shrink-0 w-[75%] min-[650px]:w-[30%]" style={{ pointerEvents: 'auto' }}>
                   <LocationMerchantCard
                     merchant={merchant}
                     isWishlisted={wishlistIds.has(String(merchant.id))}
                     onToggleWishlist={toggleWishlist}
-                    hideDistance={showAll}
-                                      />
+                    addressName={addressMap[merchant.id] || null}
+                  />
                 </div>
               ))}
             </div>
@@ -807,6 +971,99 @@ export function LocationBasedMerchants({ limit = 9999, categoryId, customerId: c
               </div>
             )}
           </div>
+        )}
+
+        {/* Newly Updated section: visible only when no filter */}
+        {!categoryId && (
+          <>
+            <div className="mb-[15px] mt-[30px] flex items-center justify-between">
+              <h2 className="text-[1.2rem] font-bold text-gray-900">Newly Updated</h2>
+              {fastestMerchants.length > 8 && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="View all newly updated restaurants"
+                  onClick={() => router.push('/newly-updated')}
+                  className="min-[1025px]:hidden inline-flex w-7 h-7 items-center justify-center rounded-full bg-white text-[#333] shadow-md"
+                >
+                  <i className="fas fa-chevron-right leading-none text-[0.9rem]"></i>
+                </span>
+              )}
+            </div>
+            {/* Grid view for >1024px */}
+            <div className="hidden min-[1025px]:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {fastestMerchants.slice(0, newlyVisibleCount).map((merchant) => (
+                    <LocationMerchantCard
+                      key={merchant.id}
+                      merchant={merchant}
+                      isWishlisted={wishlistIds.has(String(merchant.id))}
+                      onToggleWishlist={toggleWishlist}
+                      addressName={addressMap[merchant.id] || null}
+                    />
+              ))}
+            </div>
+
+            {/* Show More for Newly Updated grid (>1024px) */}
+            {viewportWidth >= 1025 && newlyVisibleCount < fastestMerchants.length && (
+              <div className="hidden min-[1025px]:flex justify-center mt-4">
+                <button
+                  onClick={showMoreNewly}
+                  className="px-4 py-2 bg-gray-100 text-gray-900 rounded-lg hover:bg-gray-200"
+                >
+                  Show more
+                </button>
+              </div>
+            )}
+            <div
+              className="block min-[1025px]:hidden overflow-hidden px-0 relative"
+              onMouseDown={(e) => { if (maxTranslateFast <= 0) return; e.preventDefault(); handleStartFast(e.clientX); }}
+              onMouseMove={isDraggingFast ? (e) => handleMoveFast(e.clientX) : undefined}
+              onMouseUp={isDraggingFast ? () => handleEndFast() : undefined}
+              onTouchStart={(e) => { if (maxTranslateFast <= 0) return; handleStartFast(e.touches[0].clientX); }}
+              onTouchMove={(e) => { if (isDraggingFast) e.stopPropagation(); handleMoveFast(e.touches[0].clientX); }}
+              onTouchEnd={() => handleEndFast()}
+        style={{ touchAction: 'pan-y', cursor: isDraggingFast ? 'grabbing' : (maxTranslateFast > 0 ? 'grab' : 'default') }}
+            >
+              <div
+                ref={carouselRefFast}
+                className="flex select-none"
+                style={{
+                  transform: `translateX(${translateXFast}px)`,
+                  gap: `${GAP_WIDTH}px`,
+                  WebkitUserSelect: 'none',
+                  userSelect: 'none',
+                  transition: 'none',
+                  willChange: 'transform',
+                  pointerEvents: 'none'
+                }}
+              >
+                {fastestMerchants.slice(0, 8).map((merchant) => (
+                  <div key={merchant.id} className="flex-shrink-0 w-[75%] min-[650px]:w-[30%]" style={{ pointerEvents: 'auto' }}>
+                    <LocationMerchantCard 
+                      merchant={merchant} 
+                      isWishlisted={wishlistIds.has(String(merchant.id))} 
+                      onToggleWishlist={toggleWishlist}
+                      addressName={addressMap[merchant.id] || null}
+                    />
+                  </div>
+                ))}
+              </div>
+              {maxTranslateFast > 0 && (
+                <div className="absolute inset-y-0 left-0 right-0 flex items-center justify-between pointer-events-none">
+                  <button
+                    aria-label="Scroll left"
+                    className="pointer-events-auto px-2 py-6 opacity-0"
+                    onClick={scrollLeftFast}
+                  />
+                  <button
+                    aria-label="Scroll right"
+                    className="pointer-events-auto px-2 py-6 opacity-0"
+                    onClick={scrollRightFast}
+                  />
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {/* Removed View More Merchants button to show all merchants without pagination */}

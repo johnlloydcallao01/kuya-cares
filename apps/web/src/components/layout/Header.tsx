@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
 import Image from "@/components/ui/ImageWrapper";
+import { useRouter, usePathname } from 'next/navigation';
 import { HeaderProps } from '@/types';
 import { useUser, useLogout } from '@/hooks/useAuth';
 import { UserAvatar, UserInfo } from '@/components/auth';
@@ -10,15 +10,12 @@ import { LocationSelector } from '@/components/location';
 import SearchModal from '@/components/search/SearchModal';
 import LocationMerchantCard from '@/components/cards/LocationMerchantCard';
 import SearchField from '@/components/ui/SearchField';
-import { AddressService, getCurrentCustomerId as getCustomerIdForMerchants, getLocationBasedMerchants, getLocationBasedMerchantCategories, getBrowsingMerchants, getBrowsingMerchantCategories, type LocationBasedMerchant, type MerchantCategoryDisplay } from '@encreasl/client-services';
+import { AddressService, getCurrentCustomerId as getCustomerIdForMerchants, getLocationBasedMerchants, getLocationBasedMerchantCategories, type LocationBasedMerchant, type MerchantCategoryDisplay } from '@encreasl/client-services';
 import { getWishlistMerchantIdsForCurrentUser, addMerchantToWishlist, removeMerchantFromWishlist } from '@/lib/client-services/wishlist-service';
-import { NotificationPopup } from '@/components/notifications/NotificationPopup';
-import { useNotifications } from '@/contexts/NotificationsContext';
+import { NotificationPopup, mockNotifications } from '@/components/notifications/NotificationPopup';
 import { useCart } from '@/contexts/CartContext';
 import { toast } from 'react-hot-toast';
 import { useAddressChange } from '@/hooks/useAddressChange';
-import { clearAllLocationCaches } from '@/lib/clear-location-caches';
-import { getShowAll, useShowAll } from '@/lib/show-all';
 
 /**
  * Header component with navigation, search, and user controls
@@ -94,9 +91,9 @@ export function Header({
     });
   }, []);
 
-  // Notification popup state — real data via shared context (mobile parity)
+  // Notification popup state
   const [isNotificationPopupOpen, setIsNotificationPopupOpen] = useState(false);
-  const { unseenCount, markAllAsSeen } = useNotifications();
+  const [notifications, setNotifications] = useState(mockNotifications);
   const notificationPopupRef = useRef<HTMLDivElement>(null);
   const { totalQuantity } = useCart();
 
@@ -119,11 +116,6 @@ export function Header({
 
   const toggleProfileDropdown = () => {
     setIsProfileDropdownOpen(!isProfileDropdownOpen);
-  };
-
-  const handleProfileNavigate = (path: string) => {
-    setIsProfileDropdownOpen(false);
-    router.push(path as any);
   };
 
   const handleLogout = async () => {
@@ -198,9 +190,22 @@ export function Header({
     }
   }, [isNotificationPopupOpen]);
 
-  // Notification handlers — bell clears badge (seen) without marking read (mobile parity)
+  // Notification handlers
+  const handleMarkAsRead = (id: number) => {
+    setNotifications(prev =>
+      prev.map(notification =>
+        notification.id === id ? { ...notification, read: true } : notification
+      )
+    );
+  };
+
+  const handleMarkAllAsRead = () => {
+    setNotifications(prev =>
+      prev.map(notification => ({ ...notification, read: true }))
+    );
+  };
+
   const toggleNotificationPopup = () => {
-    if (!isNotificationPopupOpen) markAllAsSeen();
     setIsNotificationPopupOpen(!isNotificationPopupOpen);
   };
 
@@ -289,56 +294,28 @@ export function Header({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const [showAll, setShowAllFlag] = useShowAll();
-
-  const fetchSearchIndex = useCallback(async () => {
-    setIsLoading(true);
-    try {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setIsLoading(true);
       const cid = await getCustomerIdForMerchants();
+      if (!active) return;
       setCustomerId(cid);
-      const scopeAll = getShowAll();
-      if (scopeAll) {
-        // Show All scope: global browsing, no location gate.
-        const list = await getBrowsingMerchants({ customerId: cid ?? undefined, limit: 9999 });
-        setMerchants(list || []);
-        const cats = await getBrowsingMerchantCategories({ customerId: cid ?? undefined, limit: 100 });
-        setCategories(cats || []);
-      } else if (cid) {
+      if (cid) {
         const list = await getLocationBasedMerchants({ customerId: cid, limit: 9999 });
+        if (!active) return;
         setMerchants(list || []);
         const cats = await getLocationBasedMerchantCategories({ customerId: cid, limit: 100 });
+        if (!active) return;
         setCategories(cats || []);
       } else {
         setMerchants([]);
         setCategories([]);
       }
-    } catch (e: any) {
-      // NO_ACTIVE_ADDRESS (no delivery address yet) is an expected empty
-      // state, not a failure — stay silent like the sections do.
-      if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-        console.error('Failed to build search index:', e);
-      }
-      setMerchants([]);
-      setCategories([]);
-    } finally {
       setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      if (!active) return;
-      await fetchSearchIndex();
     })();
     return () => { active = false; };
-  }, [fetchSearchIndex]);
-
-  // Delivery address change → bust location caches + rebuild search index.
-  useAddressChange(() => {
-    clearAllLocationCaches();
-    fetchSearchIndex();
-  });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,7 +323,7 @@ export function Header({
       const userStr = typeof window !== 'undefined' ? localStorage.getItem('grandline_auth_user') : null;
       const userId = userStr ? (() => { try { return JSON.parse(userStr)?.id; } catch { return null; } })() : null;
       if (!userId) { setServerRecentQueries([]); return; }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -366,7 +343,7 @@ export function Header({
     const run = async () => {
       const q = normalizeQuery(searchQuery);
       if (!q) { setProductSuggestions([]); return; }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -412,43 +389,18 @@ export function Header({
   useEffect(() => {
     let cancel = false;
     (async () => {
-      if (!matchedCategory) {
-        setCategoryMerchants([]);
-        return;
-      }
-      if (!showAll && !customerId) {
+      if (!matchedCategory || !customerId) {
         setCategoryMerchants([]);
         return;
       }
       setIsCategoryLoading(true);
-      try {
-        const list = showAll
-          ? await getBrowsingMerchants({ customerId: customerId ?? undefined, limit: 9999, categoryId: String(matchedCategory.id) })
-          : await getLocationBasedMerchants({ customerId: customerId as string, limit: 9999, categoryId: String(matchedCategory.id) });
-        if (cancel) return;
-        setCategoryMerchants(list || []);
-      } catch (e: any) {
-        if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-          console.error('Failed to load category merchants:', e);
-        }
-        if (!cancel) setCategoryMerchants([]);
-      } finally {
-        if (!cancel) setIsCategoryLoading(false);
-      }
+      const list = await getLocationBasedMerchants({ customerId, limit: 24, categoryId: String(matchedCategory.id) });
+      if (cancel) return;
+      setCategoryMerchants(list || []);
+      setIsCategoryLoading(false);
     })();
     return () => { cancel = true; };
-  }, [matchedCategory, customerId, showAll]);
-
-  // Show-all scope toggle → rebuild search index under the new scope.
-  // Skips the initial run (the mount effect above already fetched).
-  const scopeFirstRun = useRef(true);
-  useEffect(() => {
-    if (scopeFirstRun.current) {
-      scopeFirstRun.current = false;
-      return;
-    }
-    fetchSearchIndex();
-  }, [showAll, fetchSearchIndex]);
+  }, [matchedCategory, customerId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -457,7 +409,7 @@ export function Header({
       if (!hasCommittedSearch) { setProductMatchedMerchants([]); setIsProductLoading(false); return; }
       const q = normalizeQuery(searchQuery);
       if (!q) { setProductMatchedMerchants([]); setIsProductLoading(false); return; }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -541,7 +493,7 @@ export function Header({
         const userStr = typeof window !== 'undefined' ? localStorage.getItem('grandline_auth_user') : null;
         const userId = userStr ? (() => { try { return JSON.parse(userStr)?.id; } catch { return null; } })() : null;
         if (!userId) return;
-        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
         if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -557,10 +509,7 @@ export function Header({
         const data = await getRes.json();
         const id = data?.docs?.[0]?.id;
         if (!id) return;
-        // Refresh the existing row with a full body (query + addressText):
-        // the old PATCH '{}' carried no query, so the server re-derived an
-        // empty normalized key and corrupted the row's compositeKey.
-        await fetch(`${API_BASE}/recent-searches/${id}`, { method: 'PATCH', headers, body });
+        await fetch(`${API_BASE}/recent-searches/${id}`, { method: 'PATCH', headers, body: '{}' });
       } catch { }
     })();
     router.push(`/results?search_query=${encodeURIComponent(v)}`);
@@ -575,10 +524,10 @@ export function Header({
 
   return (
     <>
-      <header className={`lg:sticky lg:top-0 fixed top-0 left-0 right-0 bg-white dark:bg-[#171717] z-50 lg:transition-none transition-transform duration-300 ease-in-out ${isHeaderVisible ? 'translate-y-0' : 'lg:translate-y-0 -translate-y-full'
-        }`}>
+      <header className={`lg:sticky lg:top-0 fixed top-0 left-0 right-0 lg:bg-white z-50 lg:transition-none transition-transform duration-300 ease-in-out ${isHeaderVisible ? 'translate-y-0' : 'lg:translate-y-0 -translate-y-full'
+        }`} style={{ backgroundColor: '#fff' }}>
         {!pathname?.startsWith('/results') && (
-          <div className="lg:hidden flex items-center justify-between px-2.5 py-2 h-14 bg-white dark:bg-[#171717]">
+          <div className="lg:hidden flex items-center justify-between px-2.5 py-2 h-14" style={{ backgroundColor: '#fff' }}>
             <div className="flex-1 min-w-0">
               <LocationSelector
                 onLocationSelect={(location) => {
@@ -588,35 +537,14 @@ export function Header({
               />
             </div>
             <div className="flex items-center space-x-3">
-              {isAuthenticated && !pathname?.startsWith('/seller') && (
-                <button
-                  onClick={() => router.push('/seller' as any)}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-full text-xs font-semibold text-[#239459] border border-[#239459]/30 hover:bg-[#239459]/10 transition-colors"
-                  aria-label="Go to seller dashboard"
-                >
-                  <i className="fa fa-store"></i>
-                  Sell
-                </button>
-              )}
               <button className="p-2 rounded-full hover:bg-gray-100 transition-colors" onClick={() => setIsSearchOpen(true)} aria-label="Open search">
                 <i className="fa fa-search text-gray-600 text-lg"></i>
               </button>
               <button
-                onClick={() => {
-                  markAllAsSeen();
-                  router.push('/notifications' as any);
-                }}
-                className="p-2 rounded-full hover:bg-gray-100 transition-colors relative"
+                onClick={() => router.push('/notifications' as any)}
+                className="p-2 rounded-full hover:bg-gray-100 transition-colors"
               >
                 <i className="fas fa-bell text-gray-600 text-lg"></i>
-                {unseenCount > 0 && (
-                  <span
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[11px] font-semibold flex items-center justify-center leading-none"
-                    style={{ backgroundColor: '#239459' }}
-                  >
-                    {unseenCount > 9 ? '9+' : unseenCount}
-                  </span>
-                )}
               </button>
             </div>
           </div>
@@ -638,16 +566,14 @@ export function Header({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <div className="flex items-center space-x-2">
-              <Image
-                src="/kuya-cares.png"
-                alt="Kuya Cares"
-                width={40}
-                height={40}
-                className="w-10 h-10 rounded-lg object-contain"
-                priority
-              />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="Calsiter Inc Logo"
+              width={270}
+              height={72}
+              className="h-16 w-auto"
+              priority
+            />
             {/* Location Selector - Added after logo */}
             <LocationSelector
               onLocationSelect={(location) => {
@@ -663,7 +589,7 @@ export function Header({
             <form onSubmit={handleSearch} className="flex w-full" ref={searchFormRef}>
               <div className="flex-1 relative" ref={dropdownRootRef}>
                 <SearchField
-                  placeholder="Search merchants and products"
+                  placeholder="Search restaurants and foods"
                   value={searchQuery}
                   onChange={(v) => { setSearchQuery(v); setIsDropdownOpen(true); }}
                   onClick={() => setIsDropdownOpen(true)}
@@ -674,18 +600,6 @@ export function Header({
                 {isDropdownOpen && (
                   <div className="absolute left-0 right-0 mt-2 bg-white border border-gray-200 rounded-xl shadow-lg z-50">
                     <div className="p-3 max-h-[70vh] overflow-y-auto">
-                      <label className="flex items-center gap-2.5 px-1 pb-2.5 mb-1 border-b border-gray-100 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={showAll}
-                          onChange={(e) => setShowAllFlag(e.target.checked)}
-                          className="w-4 h-4 accent-green-700"
-                        />
-                        <span className="text-[13px] font-semibold text-gray-700">
-                          Show All Merchants & Products
-                          <span className="block text-[11px] font-normal text-gray-400">Turn off location filtering</span>
-                        </span>
-                      </label>
                       {searchQuery.trim().length === 0 ? (
                         recentList.length > 0 ? (
                           <div>
@@ -761,7 +675,7 @@ export function Header({
                                         <div>{s.text}</div>
                                         {s.source === 'product' && (
                                           <div className="mt-1">
-                                            <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded">in Merchants</span>
+                                            <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded">in Restaurants</span>
                                           </div>
                                         )}
                                       </div>
@@ -844,17 +758,6 @@ export function Header({
 
           {/* Right section - Desktop */}
           <div className="flex items-center space-x-4">
-            {/* Sell / Seller entry — buyer mode defaults to /seller foundation */}
-            {isAuthenticated && !pathname?.startsWith('/seller') && (
-              <button
-                onClick={() => router.push('/seller' as any)}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-full text-xs font-semibold text-[#239459] border border-[#239459]/30 hover:bg-[#239459]/10 transition-colors"
-                aria-label="Go to seller dashboard"
-              >
-                <i className="fa fa-store text-sm"></i>
-                Sell
-              </button>
-            )}
             {/* Cart Icon */}
             <button
               onClick={() => router.push('/carts' as any)}
@@ -865,7 +768,7 @@ export function Header({
               {totalQuantity > 0 && (
                 <span
                   className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[11px] font-semibold flex items-center justify-center leading-none"
-                  style={{ backgroundColor: '#239459' }}
+                  style={{ backgroundColor: '#eba236' }}
                 >
                   {totalQuantity}
                 </span>
@@ -880,21 +783,19 @@ export function Header({
                 aria-label="Notifications"
               >
                 <i className="fas fa-bell text-lg"></i>
-                {/* Unseen Badge — same size/pattern as cart badge, green */}
-                {unseenCount > 0 && (
-                  <span
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-white text-[11px] font-semibold flex items-center justify-center leading-none"
-                    style={{ backgroundColor: '#239459' }}
-                  >
-                    {unseenCount > 9 ? '9+' : unseenCount}
-                  </span>
+                {/* Unread Badge */}
+                {notifications.filter(n => !n.read).length > 0 && (
+                  <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
                 )}
               </button>
 
-              {/* Notification Popup — desktop modal sharing page content */}
+              {/* Notification Popup */}
               <NotificationPopup
                 isOpen={isNotificationPopupOpen}
                 onClose={() => setIsNotificationPopupOpen(false)}
+                notifications={notifications}
+                onMarkAsRead={handleMarkAsRead}
+                onMarkAllAsRead={handleMarkAllAsRead}
               />
             </div>
 
@@ -939,35 +840,26 @@ export function Header({
 
                   {/* Menu Items */}
                   <div className="py-1">
-                    <button
-                      onClick={() => handleProfileNavigate('/settings?tab=profile')}
-                      className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    <button className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                       <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
                       Profile Settings
                     </button>
-                    <button
-                      onClick={() => handleProfileNavigate('/settings?tab=security')}
-                      className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    <button className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                       <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                       </svg>
                       Account Settings
                     </button>
-                    <button
-                      onClick={() => handleProfileNavigate('/notifications')}
-                      className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                    <button className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                       <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-5 5v-5zM4 19h6v-2H4v2zM4 15h8v-2H4v2zM4 11h10V9H4v2zM4 7h12V5H4v2z" />
                       </svg>
                       Notifications
                     </button>
-                    <button
-                      onClick={() => handleProfileNavigate('/support')}
-                      className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
+                    <button className="w-full flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                       <svg className="w-4 h-4 mr-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>

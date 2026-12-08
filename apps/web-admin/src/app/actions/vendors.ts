@@ -2,8 +2,8 @@
 
 import { cookies } from 'next/headers'
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api').replace(/\/+$/, '')
-const AUTH_COOKIE = 'kuyacares-admin-token'
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api').replace(/\/+$/, '')
+const AUTH_COOKIE = 'tap2go-admin-token'
 
 async function getAuthToken(): Promise<string | null> {
   const store = await cookies()

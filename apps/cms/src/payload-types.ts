@@ -68,9 +68,6 @@ export interface Config {
   blocks: {};
   collections: {
     users: User;
-    'notification-preferences': NotificationPreference;
-    devices: Device;
-    'payment-methods': PaymentMethod;
     customers: Customer;
     admins: Admin;
     'user-events': UserEvent;
@@ -85,7 +82,6 @@ export interface Config {
     'business-zones': BusinessZone;
     vendors: Vendor;
     merchants: Merchant;
-    'seller-shipping-zones': SellerShippingZone;
     drivers: Driver;
     'merchant-categories': MerchantCategory;
     'product-categories': ProductCategory;
@@ -99,15 +95,7 @@ export interface Config {
     'driver-assignments': DriverAssignment;
     'delivery-bookings': DeliveryBooking;
     'order-discounts': OrderDiscount;
-    wallets: Wallet;
-    'wallet-transactions': WalletTransaction;
-    'wallet-topups': WalletTopup;
     coupons: Coupon;
-    'coupon-claims': CouponClaim;
-    'point-rules': PointRule;
-    rewards: Reward;
-    achievements: Achievement;
-    'user-achievements': UserAchievement;
     'coupon-redemptions': CouponRedemption;
     reviews: Review;
     'prod-attributes': ProdAttribute;
@@ -132,20 +120,6 @@ export interface Config {
     'tag-group-memberships': TagGroupMembership;
     'recent-views': RecentView;
     wishlists: Wishlist;
-    'support-tickets': SupportTicket;
-    'support-ticket-messages': SupportTicketMessage;
-    'membership-plans': MembershipPlan;
-    'vendor-subscriptions': VendorSubscription;
-    'subscription-invoices': SubscriptionInvoice;
-    'commission-rules': CommissionRule;
-    'vendor-commission-entries': VendorCommissionEntry;
-    'vendor-withdrawal-requests': VendorWithdrawalRequest;
-    'vendor-entitlements': VendorEntitlement;
-    'membership-audit-log': MembershipAuditLog;
-    'member-invites': MemberInvite;
-    'member-listings': MemberListing;
-    'member-orders': MemberOrder;
-    'member-membership-payments': MemberMembershipPayment;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
@@ -153,9 +127,6 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
-    'notification-preferences': NotificationPreferencesSelect<false> | NotificationPreferencesSelect<true>;
-    devices: DevicesSelect<false> | DevicesSelect<true>;
-    'payment-methods': PaymentMethodsSelect<false> | PaymentMethodsSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     admins: AdminsSelect<false> | AdminsSelect<true>;
     'user-events': UserEventsSelect<false> | UserEventsSelect<true>;
@@ -170,7 +141,6 @@ export interface Config {
     'business-zones': BusinessZonesSelect<false> | BusinessZonesSelect<true>;
     vendors: VendorsSelect<false> | VendorsSelect<true>;
     merchants: MerchantsSelect<false> | MerchantsSelect<true>;
-    'seller-shipping-zones': SellerShippingZonesSelect<false> | SellerShippingZonesSelect<true>;
     drivers: DriversSelect<false> | DriversSelect<true>;
     'merchant-categories': MerchantCategoriesSelect<false> | MerchantCategoriesSelect<true>;
     'product-categories': ProductCategoriesSelect<false> | ProductCategoriesSelect<true>;
@@ -184,15 +154,7 @@ export interface Config {
     'driver-assignments': DriverAssignmentsSelect<false> | DriverAssignmentsSelect<true>;
     'delivery-bookings': DeliveryBookingsSelect<false> | DeliveryBookingsSelect<true>;
     'order-discounts': OrderDiscountsSelect<false> | OrderDiscountsSelect<true>;
-    wallets: WalletsSelect<false> | WalletsSelect<true>;
-    'wallet-transactions': WalletTransactionsSelect<false> | WalletTransactionsSelect<true>;
-    'wallet-topups': WalletTopupsSelect<false> | WalletTopupsSelect<true>;
     coupons: CouponsSelect<false> | CouponsSelect<true>;
-    'coupon-claims': CouponClaimsSelect<false> | CouponClaimsSelect<true>;
-    'point-rules': PointRulesSelect<false> | PointRulesSelect<true>;
-    rewards: RewardsSelect<false> | RewardsSelect<true>;
-    achievements: AchievementsSelect<false> | AchievementsSelect<true>;
-    'user-achievements': UserAchievementsSelect<false> | UserAchievementsSelect<true>;
     'coupon-redemptions': CouponRedemptionsSelect<false> | CouponRedemptionsSelect<true>;
     reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     'prod-attributes': ProdAttributesSelect<false> | ProdAttributesSelect<true>;
@@ -217,20 +179,6 @@ export interface Config {
     'tag-group-memberships': TagGroupMembershipsSelect<false> | TagGroupMembershipsSelect<true>;
     'recent-views': RecentViewsSelect<false> | RecentViewsSelect<true>;
     wishlists: WishlistsSelect<false> | WishlistsSelect<true>;
-    'support-tickets': SupportTicketsSelect<false> | SupportTicketsSelect<true>;
-    'support-ticket-messages': SupportTicketMessagesSelect<false> | SupportTicketMessagesSelect<true>;
-    'membership-plans': MembershipPlansSelect<false> | MembershipPlansSelect<true>;
-    'vendor-subscriptions': VendorSubscriptionsSelect<false> | VendorSubscriptionsSelect<true>;
-    'subscription-invoices': SubscriptionInvoicesSelect<false> | SubscriptionInvoicesSelect<true>;
-    'commission-rules': CommissionRulesSelect<false> | CommissionRulesSelect<true>;
-    'vendor-commission-entries': VendorCommissionEntriesSelect<false> | VendorCommissionEntriesSelect<true>;
-    'vendor-withdrawal-requests': VendorWithdrawalRequestsSelect<false> | VendorWithdrawalRequestsSelect<true>;
-    'vendor-entitlements': VendorEntitlementsSelect<false> | VendorEntitlementsSelect<true>;
-    'membership-audit-log': MembershipAuditLogSelect<false> | MembershipAuditLogSelect<true>;
-    'member-invites': MemberInvitesSelect<false> | MemberInvitesSelect<true>;
-    'member-listings': MemberListingsSelect<false> | MemberListingsSelect<true>;
-    'member-orders': MemberOrdersSelect<false> | MemberOrdersSelect<true>;
-    'member-membership-payments': MemberMembershipPaymentsSelect<false> | MemberMembershipPaymentsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
@@ -320,21 +268,13 @@ export interface User {
    */
   completeAddress?: string | null;
   /**
-   * User role determines access permissions. Member = unified private-marketplace account (buys+sells same account); Admin supervises all. Service accounts are for API key authentication.
+   * User role determines access permissions. Service accounts are for API key authentication.
    */
-  role: 'admin' | 'member' | 'customer' | 'service' | 'vendor' | 'driver';
+  role: 'admin' | 'customer' | 'service' | 'vendor' | 'driver';
   /**
    * Inactive users cannot log in
    */
   isActive?: boolean | null;
-  /**
-   * Set to Active after payment is confirmed. Admins can also activate members who paid in cash.
-   */
-  memberMembershipStatus?: ('pending_payment' | 'active') | null;
-  /**
-   * When the member lifetime fee was confirmed as paid
-   */
-  memberMembershipPaidAt?: string | null;
   /**
    * Last login timestamp
    */
@@ -350,53 +290,6 @@ export interface User {
         id?: string | null;
       }[]
     | null;
-  /**
-   * Pending email change/verification tokens (sha256, single-use)
-   */
-  emailChangeTokens?:
-    | {
-        token: string;
-        expiresAt: string;
-        newEmail: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * When the login email was last verified
-   */
-  emailVerifiedAt?: string | null;
-  /**
-   * When the phone number was last verified (OTP vendor pending)
-   */
-  phoneVerifiedAt?: string | null;
-  /**
-   * Account display language
-   */
-  preferredLanguage?: ('en' | 'fil') | null;
-  /**
-   * IANA timezone for account display
-   */
-  timezone?: string | null;
-  /**
-   * Display currency (ISO code)
-   */
-  currency?: string | null;
-  /**
-   * Consented to marketing notifications at signup (mirrored to notification-preferences)
-   */
-  marketingOptIn?: boolean | null;
-  /**
-   * When data-processing consent was last recorded
-   */
-  dataConsentAt?: string | null;
-  /**
-   * Self-serve deactivation timestamp (isActive=false)
-   */
-  deactivatedAt?: string | null;
-  /**
-   * Account deletion request timestamp (cooling-off, purge is manual)
-   */
-  deleteRequestedAt?: string | null;
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -438,118 +331,6 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
-}
-/**
- * Per-user notification toggles (Amazon-grade settings support)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "notification-preferences".
- */
-export interface NotificationPreference {
-  id: number;
-  /**
-   * Owning user (one preferences row per user)
-   */
-  user: number | User;
-  /**
-   * Order updates via email
-   */
-  orderEmail?: boolean | null;
-  /**
-   * Order updates via push
-   */
-  orderPush?: boolean | null;
-  /**
-   * Order updates via SMS
-   */
-  orderSms?: boolean | null;
-  /**
-   * Promotions via email
-   */
-  promoEmail?: boolean | null;
-  /**
-   * Promotions via push
-   */
-  promoPush?: boolean | null;
-  /**
-   * Promotions via SMS
-   */
-  promoSms?: boolean | null;
-  /**
-   * Security/account emails (receipts, password changes)
-   */
-  accountEmail?: boolean | null;
-  /**
-   * Master marketing switch — fanout skips marketing when false
-   */
-  marketingOptIn?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Push-notification device tokens per user (FCM/Expo)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "devices".
- */
-export interface Device {
-  id: number;
-  /**
-   * Owning user
-   */
-  user: number | User;
-  /**
-   * FCM/Expo push token (one row per token)
-   */
-  pushToken: string;
-  platform: 'ios' | 'android' | 'web';
-  /**
-   * App version that registered the token
-   */
-  appVersion?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Vaulted payment-method references (gateway tokens only — never PAN)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payment-methods".
- */
-export interface PaymentMethod {
-  id: number;
-  /**
-   * Owning user
-   */
-  user: number | User;
-  /**
-   * Gateway that vaulted the method (paymongo|...)
-   */
-  provider?: string | null;
-  /**
-   * Gateway method reference (e.g., PayMongo pm_...) — never a card number
-   */
-  providerMethodId: string;
-  /**
-   * Card brand or wallet name (visa, gcash, ...)
-   */
-  brand?: string | null;
-  /**
-   * Last 4 digits (cards) or masked account suffix
-   */
-  last4?: string | null;
-  expMonth?: number | null;
-  expYear?: number | null;
-  /**
-   * User label, e.g. Personal Visa
-   */
-  nickname?: string | null;
-  /**
-   * Default method at checkout (one per user, enforced server-side)
-   */
-  isDefault?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1260,500 +1041,8 @@ export interface Vendor {
     twitter?: string | null;
     website?: string | null;
   };
-  /**
-   * Denormalized by subscription afterChange
-   */
-  currentSubscription?: (number | null) | VendorSubscription;
-  subscriptionStatus?:
-    | ('none' | 'pending' | 'trialing' | 'active' | 'past_due' | 'grace' | 'suspended' | 'cancelled' | 'expired')
-    | null;
-  subscriptionExpiresAt?: string | null;
-  graceEndsAt?: string | null;
-  trialEndsAt?: string | null;
-  waivedUntil?: string | null;
-  waiveReason?: string | null;
-  suspendedReason?: string | null;
-  grandfatheredBasic?: boolean | null;
-  grandfatheredAt?: string | null;
-  /**
-   * Vendor-level override (highest priority)
-   */
-  commissionOverride?: {
-    commission_percent?: number | null;
-    transaction_fee?: number | null;
-    rule?: (number | null) | CommissionRule;
-  };
-  /**
-   * KYB documents (verification is manual for now)
-   */
-  kycDocs?:
-    | {
-        docType: 'dti' | 'sec' | 'bir' | 'id_front' | 'id_back' | 'selfie' | 'other';
-        media: number | Media;
-        id?: string | null;
-      }[]
-    | null;
-  lastEntitlementSync?: string | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * One active + full history per vendor (writes service/admin only)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-subscriptions".
- */
-export interface VendorSubscription {
-  id: number;
-  vendor: number | Vendor;
-  plan: number | MembershipPlan;
-  plan_version: number;
-  plan_snapshot:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  status: 'pending' | 'trialing' | 'active' | 'past_due' | 'grace' | 'suspended' | 'cancelled' | 'expired';
-  billing_interval?: ('month' | 'year' | 'one_time') | null;
-  current_period_start?: string | null;
-  current_period_end?: string | null;
-  trial_ends_at?: string | null;
-  grace_ends_at?: string | null;
-  cancel_at?: string | null;
-  cancelled_at?: string | null;
-  cancelAtPeriodEnd?: boolean | null;
-  scheduledPlan?: (number | null) | MembershipPlan;
-  scheduledEffectiveAt?: string | null;
-  auto_renew?: boolean | null;
-  payment_provider?: ('paymongo' | 'stripe' | 'manual') | null;
-  provider_customer_id?: string | null;
-  provider_subscription_id?: string | null;
-  idempotencyKey: string;
-  retryCount?: number | null;
-  lastRetryAt?: string | null;
-  waivedUntil?: string | null;
-  waiveReason?: string | null;
-  suspendReason?: string | null;
-  usage?: {
-    products_used?: number | null;
-    merchants_used?: number | null;
-    storage_mb_used?: number | null;
-    gmv_current_period?: number | null;
-    orders_current_period?: number | null;
-    last_reset_at?: string | null;
-  };
-  grandfathered?: boolean | null;
-  grandfather_notes?: string | null;
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Vendor membership plan catalog (admin CRUD, public reads active only)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "membership-plans".
- */
-export interface MembershipPlan {
-  id: number;
-  name: string;
-  slug: string;
-  description?: string | null;
-  price: number;
-  currency: string;
-  billing_interval: 'month' | 'year' | 'one_time';
-  trial_days?: number | null;
-  grace_days?: number | null;
-  commission_percent?: number | null;
-  transaction_fee?: number | null;
-  limits?: {
-    max_products?: number | null;
-    max_merchants?: number | null;
-    max_images?: number | null;
-    storage_mb?: number | null;
-    staff_seats?: number | null;
-    monthly_gmv_cap?: number | null;
-    order_cap?: number | null;
-  };
-  /**
-   * Empty = all categories
-   */
-  allowed_categories?: (number | ProductCategory)[] | null;
-  allowed_business_types?:
-    | ('restaurant' | 'fast_food' | 'grocery' | 'pharmacy' | 'convenience' | 'bakery' | 'coffee_shop' | 'other')[]
-    | null;
-  capabilities?: {
-    microstore?: boolean | null;
-    ads?: boolean | null;
-    analytics?: boolean | null;
-    api_access?: boolean | null;
-    promos?: boolean | null;
-    custom_shipping?: boolean | null;
-    multi_user?: boolean | null;
-    visibility_boost?: number | null;
-    support_sla?: ('none' | 'email' | 'priority' | 'dedicated') | null;
-  };
-  /**
-   * hidden = assign-only (Enterprise)
-   */
-  status: 'active' | 'hidden' | 'disabled' | 'archived';
-  display_order?: number | null;
-  is_fallback_basic?: boolean | null;
-  stripe_product_id?: string | null;
-  stripe_price_id?: string | null;
-  /**
-   * Local ref (PayMongo has no product object)
-   */
-  paymongo_plan_ref?: string | null;
-  version: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Organize products into hierarchical categories for easy browsing
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "product-categories".
- */
-export interface ProductCategory {
-  id: number;
-  /**
-   * Category name (e.g., "Main Dishes", "Beverages", "Desserts")
-   */
-  name: string;
-  /**
-   * URL-friendly version of the name (auto-generated if empty)
-   */
-  slug: string;
-  /**
-   * Category description for customers
-   */
-  description?: string | null;
-  /**
-   * Parent category (leave empty for top-level categories)
-   */
-  parentCategory?: (number | null) | ProductCategory;
-  /**
-   * Hierarchy level (1 = top level, 2 = subcategory, etc.)
-   */
-  categoryLevel?: number | null;
-  /**
-   * Materialized path for efficient queries (auto-generated)
-   */
-  categoryPath?: string | null;
-  /**
-   * Order for displaying categories (lower numbers appear first)
-   */
-  displayOrder?: number | null;
-  /**
-   * Whether the category is currently active
-   */
-  isActive?: boolean | null;
-  /**
-   * Whether to feature this category prominently
-   */
-  isFeatured?: boolean | null;
-  /**
-   * Visual elements for the category
-   */
-  media?: {
-    /**
-     * Category icon (SVG preferred)
-     */
-    icon?: (number | null) | Media;
-    /**
-     * Banner image for category pages
-     */
-    bannerImage?: (number | null) | Media;
-    /**
-     * Thumbnail for category listings
-     */
-    thumbnailImage?: (number | null) | Media;
-  };
-  /**
-   * Category-specific attributes and restrictions
-   */
-  attributes?: {
-    /**
-     * Type of products in this category
-     */
-    categoryType?:
-      | (
-          | 'food'
-          | 'beverages'
-          | 'desserts'
-          | 'snacks'
-          | 'groceries'
-          | 'pharmacy'
-          | 'personal_care'
-          | 'household'
-          | 'other'
-        )
-      | null;
-    /**
-     * Dietary attributes commonly found in this category (JSON array of strings)
-     */
-    dietaryTags?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-    /**
-     * Age restriction for products in this category
-     */
-    ageRestriction?: ('none' | '18_plus' | '21_plus') | null;
-    /**
-     * Whether products in this category require prescription
-     */
-    requiresPrescription?: boolean | null;
-  };
-  /**
-   * SEO optimization settings
-   */
-  seo?: {
-    /**
-     * SEO meta title
-     */
-    metaTitle?: string | null;
-    /**
-     * SEO meta description
-     */
-    metaDescription?: string | null;
-    /**
-     * SEO keywords for this category (JSON array of strings)
-     */
-    keywords?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-    /**
-     * Canonical URL for SEO
-     */
-    canonicalUrl?: string | null;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Commission rules. Higher priority wins; equal priorities prefer product, product category, vendor, merchant category, plan, then global.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "commission-rules".
- */
-export interface CommissionRule {
-  id: number;
-  name: string;
-  scope: 'global' | 'plan' | 'category' | 'vendor' | 'product' | 'product_category';
-  /**
-   * Higher wins. Equal priorities prefer product, product category, vendor, merchant category, plan, then global.
-   */
-  priority: number;
-  /**
-   * Only when scope === 'plan'
-   */
-  plan?: (number | null) | MembershipPlan;
-  /**
-   * Only when scope === 'category'; targets a merchant category.
-   */
-  category?: (number | null) | MerchantCategory;
-  /**
-   * Only when scope === 'vendor'
-   */
-  vendor?: (number | null) | Vendor;
-  /**
-   * Only when scope === 'product'; applies to order lines for this product.
-   */
-  product?: (number | null) | Product;
-  /**
-   * Only when scope === 'product_category'; applies to order lines whose product belongs to this catalog category.
-   */
-  product_category?: (number | null) | ProductCategory;
-  /**
-   * Discounted percentage uses merchandise after product discounts; pre-discount percentage uses the customer item subtotal recorded at checkout (including options, before order discounts); fixed-per-unit is PHP per paid product unit; vendor-cost percentage uses the private cost snapshot.
-   */
-  commission_method?:
-    | (
-        | 'percentage_of_discounted_subtotal'
-        | 'percentage_of_pre_discount_subtotal'
-        | 'fixed_amount_per_unit'
-        | 'percentage_of_vendor_cost'
-      )
-    | null;
-  /**
-   * Rate (%) for percentage methods or PHP per unit for fixed amount per unit. Percentage methods are limited to 0–100%; fixed unit amounts must use at most two decimal places. If omitted, legacy commission_percent is used for percentage rules.
-   */
-  commission_value?: number | null;
-  /**
-   * Legacy percentage value retained for API compatibility. New rules should set commission_method and commission_value.
-   */
-  commission_percent?: number | null;
-  /**
-   * Fixed amount charged once per paid order; refund reversals are proportional.
-   */
-  transaction_fee?: number | null;
-  effective_from?: string | null;
-  effective_to?: string | null;
-  is_active?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "merchant-categories".
- */
-export interface MerchantCategory {
-  id: number;
-  name: string;
-  slug: string;
-  description?: string | null;
-  displayOrder?: number | null;
-  isActive?: boolean | null;
-  isFeatured?: boolean | null;
-  icon?: (number | null) | Media;
-  /**
-   * Category-level commission override (nullable, inherits when empty)
-   */
-  commissionOverridePct?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Master product catalog for vendors and merchants
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "products".
- */
-export interface Product {
-  id: number;
-  /**
-   * Admin-controlled product moderation status. Only approved products are available in the catalog.
-   */
-  approvalStatus: 'pending' | 'approved' | 'disapproved';
-  /**
-   * Vendor that created this product (mutually exclusive with merchant)
-   */
-  createdByVendor?: (number | null) | Vendor;
-  /**
-   * Merchant that created this product (mutually exclusive with vendor)
-   */
-  createdByMerchant?: (number | null) | Merchant;
-  /**
-   * Type of product (simple, variable for variations, or grouped for bundles)
-   */
-  productType: 'simple' | 'variable' | 'grouped';
-  /**
-   * Parent product (for variations, points to the variable product)
-   */
-  parentProduct?: (number | null) | Product;
-  /**
-   * Product name
-   */
-  name: string;
-  /**
-   * URL-friendly identifier auto-generated from name
-   */
-  slug: string;
-  /**
-   * Full product description
-   */
-  description?: {
-    root: {
-      type: string;
-      children: {
-        type: string;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * Brief product description (max 500 characters)
-   */
-  shortDescription?: string | null;
-  /**
-   * Product categories (select multiple categories)
-   */
-  categories?: (number | ProductCategory)[] | null;
-  /**
-   * Stock Keeping Unit (unique identifier)
-   */
-  sku?: string | null;
-  /**
-   * Base price of the product
-   */
-  basePrice?: number | null;
-  /**
-   * Private unit purchase/cost price used for vendor-cost commission rules. Captured on each order item at checkout; never exposed to storefront/vendor catalog reads.
-   */
-  vendorCost?: number | null;
-  /**
-   * Original price for showing discounts
-   */
-  compareAtPrice?: number | null;
-  /**
-   * Product images and media
-   */
-  media?: {
-    /**
-     * Primary product image
-     */
-    primaryImage?: (number | null) | Media;
-    /**
-     * Additional product images
-     */
-    images?:
-      | {
-          image: number | Media;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  /**
-   * Whether the product is currently active
-   */
-  isActive?: boolean | null;
-  /**
-   * Controls where the product appears in catalog and search
-   */
-  catalogVisibility: 'visible' | 'catalog' | 'search' | 'hidden';
-  /**
-   * Assign this product to all merchants of the same vendor
-   */
-  assign_to_all_vendor_merchants?: boolean | null;
-  /**
-   * Creation timestamp
-   */
-  createdAt: string;
-  /**
-   * Last update timestamp
-   */
-  updatedAt: string;
 }
 /**
  * Manage individual merchant locations and outlets
@@ -1857,14 +1146,6 @@ export interface Merchant {
      */
     maxDeliveryTimeMinutes?: number | null;
   };
-  /**
-   * Allow customers to pick up orders from this outlet.
-   */
-  seller_pickup_enabled?: boolean | null;
-  /**
-   * Instructions shown to customers choosing seller pickup.
-   */
-  seller_pickup_instructions?: string | null;
   /**
    * Visual content for the merchant
    */
@@ -2114,50 +1395,22 @@ export interface Merchant {
    * IANA timezone identifier (e.g., Asia/Manila, Asia/Singapore, America/New_York)
    */
   timezone: string;
-  /**
-   * Requires vendor visibility_boost > 0 (checked in service layer)
-   */
-  isFeatured?: boolean | null;
-  listingBoost?: number | null;
   updatedAt: string;
   createdAt: string;
 }
 /**
- * Seller-managed delivery coverage and rates for each outlet.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seller-shipping-zones".
+ * via the `definition` "merchant-categories".
  */
-export interface SellerShippingZone {
+export interface MerchantCategory {
   id: number;
-  merchant: number | Merchant;
-  zoneId: string;
-  name?: string | null;
-  enabled: boolean;
-  displayOrder: number;
-  areas:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  geometry?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  deliveryFee: number;
-  minimumOrderAmount: number;
-  freeDeliveryThreshold?: number | null;
-  estimatedDeliveryMinMinutes: number;
-  estimatedDeliveryMaxMinutes: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  displayOrder?: number | null;
+  isActive?: boolean | null;
+  isFeatured?: boolean | null;
+  icon?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
 }
@@ -2205,6 +1458,249 @@ export interface Driver {
   vehicle_registration_image?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Organize products into hierarchical categories for easy browsing
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "product-categories".
+ */
+export interface ProductCategory {
+  id: number;
+  /**
+   * Category name (e.g., "Main Dishes", "Beverages", "Desserts")
+   */
+  name: string;
+  /**
+   * URL-friendly version of the name (auto-generated if empty)
+   */
+  slug: string;
+  /**
+   * Category description for customers
+   */
+  description?: string | null;
+  /**
+   * Parent category (leave empty for top-level categories)
+   */
+  parentCategory?: (number | null) | ProductCategory;
+  /**
+   * Hierarchy level (1 = top level, 2 = subcategory, etc.)
+   */
+  categoryLevel?: number | null;
+  /**
+   * Materialized path for efficient queries (auto-generated)
+   */
+  categoryPath?: string | null;
+  /**
+   * Order for displaying categories (lower numbers appear first)
+   */
+  displayOrder?: number | null;
+  /**
+   * Whether the category is currently active
+   */
+  isActive?: boolean | null;
+  /**
+   * Whether to feature this category prominently
+   */
+  isFeatured?: boolean | null;
+  /**
+   * Visual elements for the category
+   */
+  media?: {
+    /**
+     * Category icon (SVG preferred)
+     */
+    icon?: (number | null) | Media;
+    /**
+     * Banner image for category pages
+     */
+    bannerImage?: (number | null) | Media;
+    /**
+     * Thumbnail for category listings
+     */
+    thumbnailImage?: (number | null) | Media;
+  };
+  /**
+   * Category-specific attributes and restrictions
+   */
+  attributes?: {
+    /**
+     * Type of products in this category
+     */
+    categoryType?:
+      | (
+          | 'food'
+          | 'beverages'
+          | 'desserts'
+          | 'snacks'
+          | 'groceries'
+          | 'pharmacy'
+          | 'personal_care'
+          | 'household'
+          | 'other'
+        )
+      | null;
+    /**
+     * Dietary attributes commonly found in this category (JSON array of strings)
+     */
+    dietaryTags?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * Age restriction for products in this category
+     */
+    ageRestriction?: ('none' | '18_plus' | '21_plus') | null;
+    /**
+     * Whether products in this category require prescription
+     */
+    requiresPrescription?: boolean | null;
+  };
+  /**
+   * SEO optimization settings
+   */
+  seo?: {
+    /**
+     * SEO meta title
+     */
+    metaTitle?: string | null;
+    /**
+     * SEO meta description
+     */
+    metaDescription?: string | null;
+    /**
+     * SEO keywords for this category (JSON array of strings)
+     */
+    keywords?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    /**
+     * Canonical URL for SEO
+     */
+    canonicalUrl?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Master product catalog for vendors and merchants
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  /**
+   * Vendor that created this product (mutually exclusive with merchant)
+   */
+  createdByVendor?: (number | null) | Vendor;
+  /**
+   * Merchant that created this product (mutually exclusive with vendor)
+   */
+  createdByMerchant?: (number | null) | Merchant;
+  /**
+   * Type of product (simple, variable for variations, or grouped for bundles)
+   */
+  productType: 'simple' | 'variable' | 'grouped';
+  /**
+   * Parent product (for variations, points to the variable product)
+   */
+  parentProduct?: (number | null) | Product;
+  /**
+   * Product name
+   */
+  name: string;
+  /**
+   * URL-friendly identifier auto-generated from name
+   */
+  slug: string;
+  /**
+   * Full product description
+   */
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: string;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Brief product description (max 500 characters)
+   */
+  shortDescription?: string | null;
+  /**
+   * Product categories (select multiple categories)
+   */
+  categories?: (number | ProductCategory)[] | null;
+  /**
+   * Stock Keeping Unit (unique identifier)
+   */
+  sku?: string | null;
+  /**
+   * Base price of the product
+   */
+  basePrice?: number | null;
+  /**
+   * Original price for showing discounts
+   */
+  compareAtPrice?: number | null;
+  /**
+   * Product images and media
+   */
+  media?: {
+    /**
+     * Primary product image
+     */
+    primaryImage?: (number | null) | Media;
+    /**
+     * Additional product images
+     */
+    images?:
+      | {
+          image: number | Media;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  /**
+   * Whether the product is currently active
+   */
+  isActive?: boolean | null;
+  /**
+   * Controls where the product appears in catalog and search
+   */
+  catalogVisibility: 'visible' | 'catalog' | 'search' | 'hidden';
+  /**
+   * Assign this product to all merchants of the same vendor
+   */
+  assign_to_all_vendor_merchants?: boolean | null;
+  /**
+   * Creation timestamp
+   */
+  createdAt: string;
+  /**
+   * Last update timestamp
+   */
+  updatedAt: string;
 }
 /**
  * Customer shopping cart items
@@ -2407,38 +1903,6 @@ export interface Order {
    */
   delivery_fee: number;
   /**
-   * Immutable seller delivery or pickup method, rate, and terms accepted at checkout.
-   */
-  seller_shipping_snapshot?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Unique key preventing duplicate seller-managed checkout orders.
-   */
-  checkout_idempotency_key?: string | null;
-  /**
-   * Seller-owned shipping proceeds included in the payable vendor net; excluded from merchandise commission bases.
-   */
-  seller_shipping_proceeds?: number | null;
-  /**
-   * Optional delivery carrier entered by the seller.
-   */
-  seller_carrier_name?: string | null;
-  /**
-   * Optional carrier tracking reference entered by the seller.
-   */
-  seller_tracking_reference?: string | null;
-  /**
-   * Optional HTTPS tracking link entered by the seller.
-   */
-  seller_tracking_url?: string | null;
-  /**
    * Service charge/App fee
    */
   platform_fee: number;
@@ -2451,51 +1915,6 @@ export interface Order {
    */
   discount_total: number;
   /**
-   * Commission rate locked when payment is confirmed.
-   */
-  commission_percent?: number | null;
-  /**
-   * Merchandise subtotal less all product discounts; excludes delivery and other non-product charges. Pre-discount commission rules use the separately recorded pre-discount item base in the product breakdown.
-   */
-  commission_base_amount?: number | null;
-  commission_vendor_discount?: number | null;
-  commission_amount?: number | null;
-  /**
-   * Fixed fee charged once per paid order.
-   */
-  commission_transaction_fee?: number | null;
-  commission_vendor_net?: number | null;
-  commission_source?:
-    | ('product' | 'product_category' | 'vendor' | 'category' | 'plan' | 'volume_tier' | 'global')
-    | null;
-  /**
-   * Payment-time rolling 30-day net sales and the qualifying commission tier snapshot.
-   */
-  commission_volume_tier_snapshot?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Per-product method/rate, discounted and pre-discount bases, discount allocations, quantities, fees, tier snapshots, and rule snapshots for mixed-rate orders.
-   */
-  commission_product_breakdown?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  commission_rule?: (number | null) | CommissionRule;
-  commission_status?: ('pending' | 'accrued' | 'partially_refunded' | 'reversed' | 'legacy') | null;
-  commission_calculated_at?: string | null;
-  /**
    * Coupon code applied to this order (denormalized for ops search)
    */
   coupon_code?: string | null;
@@ -2503,14 +1922,6 @@ export interface Order {
    * A free-delivery coupon zeroed the delivery leg
    */
   free_delivery_applied?: boolean | null;
-  /**
-   * Wallet amount applied to this order (reduces gateway charge)
-   */
-  wallet_amount_used: number;
-  /**
-   * Order was fully or partially paid with wallet balance
-   */
-  paid_with_wallet?: boolean | null;
   /**
    * Special instructions for the merchant
    */
@@ -2622,13 +2033,9 @@ export interface OrderItem {
    */
   product_name_snapshot: string;
   /**
-   * SNAPSHOT: Customer unit price recorded at checkout before order-level discounts; includes the selected product/variation price.
+   * SNAPSHOT: The price/unit paid (overrides current catalog price)
    */
   price_at_purchase: number;
-  /**
-   * Private immutable unit cost copied from the product when this order item is created; used for commission calculations.
-   */
-  vendor_cost_at_purchase?: number | null;
   /**
    * Count of items
    */
@@ -2646,7 +2053,7 @@ export interface OrderItem {
     | boolean
     | null;
   /**
-   * SNAPSHOT: Pre-discount customer item subtotal, including quantity and modifiers/options. Excludes delivery and order-level discounts; used for pre-discount commission calculations.
+   * price_at_purchase * quantity + modifiers
    */
   total_price: number;
   updatedAt: string;
@@ -2760,10 +2167,6 @@ export interface Transaction {
    */
   payment_intent_id?: string | null;
   /**
-   * PayMongo payment resource ID used to match refund events.
-   */
-  payment_id?: string | null;
-  /**
    * e.g., card, gcash, grab_pay
    */
   payment_method?: string | null;
@@ -2775,23 +2178,11 @@ export interface Transaction {
    * Default PHP
    */
   currency?: string | null;
-  status: 'pending' | 'paid' | 'failed' | 'partially_refunded' | 'refunded';
+  status: 'pending' | 'paid' | 'failed' | 'refunded';
   /**
    * Timestamp of successful payment
    */
   paid_at?: string | null;
-  /**
-   * Cumulative successful refunds in the transaction currency.
-   */
-  refunded_amount?: number | null;
-  /**
-   * Most recently processed PayMongo refund ID.
-   */
-  last_refund_id?: string | null;
-  /**
-   * Amount of the most recently processed refund.
-   */
-  refund_event_amount?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3063,30 +2454,6 @@ export interface Coupon {
    */
   description?: string | null;
   /**
-   * Customer-facing headline, e.g. 20% off Jollibee
-   */
-  title?: string | null;
-  /**
-   * Customer-facing one-liner for the voucher card
-   */
-  short_copy?: string | null;
-  /**
-   * Voucher artwork (optional)
-   */
-  image?: (number | null) | Media;
-  /**
-   * Browse order — higher first
-   */
-  priority?: number | null;
-  /**
-   * Pin to the featured row on the Vouchers page
-   */
-  featured?: boolean | null;
-  /**
-   * Uncheck to hide from browse/claim (code entry still works)
-   */
-  claimable?: boolean | null;
-  /**
    * Only published coupons within their date window can be used.
    */
   status: 'draft' | 'scheduled' | 'published' | 'paused' | 'archived';
@@ -3099,11 +2466,7 @@ export interface Coupon {
    * Cap for percentage coupons, e.g. 20% off up to ₱100.
    */
   max_discount_amount?: number | null;
-  applies_to: 'food_subtotal' | 'delivery_fee' | 'both' | 'membership';
-  /**
-   * Only these membership plans qualify for membership coupons. Empty = all plans.
-   */
-  membershipPlanWhitelist?: (number | MembershipPlan)[] | null;
+  applies_to: 'food_subtotal' | 'delivery_fee' | 'both';
   /**
    * Zero out the delivery fee leg (capped below when set).
    */
@@ -3212,342 +2575,6 @@ export interface Coupon {
    * Vendor share (1-99) when funded_by is split.
    */
   vendor_share_pct?: number | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Stored-value customer wallet (ShopeePay / Lazada Wallet / pandapay parity)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallets".
- */
-export interface Wallet {
-  id: number;
-  /**
-   * Owning customer (one wallet per customer)
-   */
-  customer: number | Customer;
-  /**
-   * Current stored balance in PHP (gateway-agnostic ledger)
-   */
-  balance: number;
-  /**
-   * Default PHP
-   */
-  currency?: string | null;
-  /**
-   * Frozen blocks debits; closed blocks all movement
-   */
-  status: 'active' | 'frozen' | 'closed';
-  /**
-   * Lifetime top-up credits (ops counter)
-   */
-  total_topped_up: number;
-  /**
-   * Lifetime wallet payments (ops counter)
-   */
-  total_spent: number;
-  /**
-   * Lifetime cashback/coins credited (ops counter)
-   */
-  total_cashback: number;
-  /**
-   * Lifetime refunds credited back to wallet (ops counter)
-   */
-  total_refunded: number;
-  /**
-   * Loyalty points balance (integer; separate currency from PHP)
-   */
-  points_balance: number;
-  /**
-   * Lifetime loyalty points earned (ops counter)
-   */
-  points_earned: number;
-  /**
-   * Lifetime loyalty points burned on rewards (ops counter)
-   */
-  points_redeemed: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Immutable wallet ledger — one row per debit/credit (gateway-agnostic)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallet-transactions".
- */
-export interface WalletTransaction {
-  id: number;
-  /**
-   * Wallet debited/credited
-   */
-  wallet: number | Wallet;
-  /**
-   * Owning customer (denormalized for query without join)
-   */
-  customer: number | Customer;
-  /**
-   * Ledger entry kind (gateway-agnostic; earn/redeem move loyalty points)
-   */
-  type: 'topup' | 'payment' | 'refund' | 'cashback' | 'withdrawal' | 'adjustment' | 'expiry' | 'earn' | 'redeem';
-  /**
-   * Signed amount in PHP (+ credit, - debit; 0 for pure points moves)
-   */
-  amount: number;
-  /**
-   * Wallet balance immediately after posting (audit)
-   */
-  balance_after: number;
-  /**
-   * Signed loyalty points (+ earn, - redeem/expire; integer)
-   */
-  points: number;
-  /**
-   * Points balance immediately after posting (audit; FIFO lot for expiry)
-   */
-  points_balance_after: number;
-  /**
-   * Linked order for payment/refund/cashback entries
-   */
-  order?: (number | null) | Order;
-  /**
-   * External gateway intent (e.g., PayMongo pi_...) for top-ups
-   */
-  payment_intent_id?: string | null;
-  /**
-   * Gateway rail used (paymongo|xendit|manual|...) — ledger stays agnostic
-   */
-  gateway?: string | null;
-  /**
-   * Unique key per business operation — retries return existing row
-   */
-  idempotency_key: string;
-  /**
-   * posted = final; pending = awaiting gateway webhook
-   */
-  status: 'pending' | 'posted' | 'failed' | 'reversed';
-  /**
-   * Cashback/coins expiry — swept by cron into type=expiry entries
-   */
-  expires_at?: string | null;
-  /**
-   * Gateway-agnostic metadata (provider raw ids, reason, actor)
-   */
-  meta?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Top-up intents bridging any gateway (PayMongo today) to wallet credit
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallet-topups".
- */
-export interface WalletTopup {
-  id: number;
-  /**
-   * Wallet to credit on payment success
-   */
-  wallet: number | Wallet;
-  /**
-   * Owning customer
-   */
-  customer: number | Customer;
-  /**
-   * Top-up amount in PHP (min PHP 1.00)
-   */
-  amount: number;
-  /**
-   * Default PHP
-   */
-  currency?: string | null;
-  /**
-   * Gateway rail (paymongo|xendit|manual|...)
-   */
-  gateway?: string | null;
-  /**
-   * External gateway intent id (e.g., PayMongo pi_...)
-   */
-  payment_intent_id?: string | null;
-  status: 'pending' | 'paid' | 'failed' | 'cancelled';
-  /**
-   * Timestamp of successful gateway payment
-   */
-  paid_at?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Customer voucher wallet — 1-tap claims before checkout (never burns usage)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "coupon-claims".
- */
-export interface CouponClaim {
-  id: number;
-  /**
-   * Claimed coupon
-   */
-  coupon: number | Coupon;
-  /**
-   * Claiming customer (one claim per coupon)
-   */
-  customer: number | Customer;
-  /**
-   * claimed = saved; used = paid redemption finalized; expiry is computed, not stored
-   */
-  status: 'claimed' | 'used' | 'cancelled';
-  /**
-   * When the customer claimed the voucher
-   */
-  claimed_at?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Loyalty earn rules (1pt/₱10 orders, review bonus, ...)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "point-rules".
- */
-export interface PointRule {
-  id: number;
-  /**
-   * Business event that earns points
-   */
-  event: 'order_delivered' | 'review' | 'first_order';
-  /**
-   * Fixed points per event (0 = use rate_per_peso)
-   */
-  points?: number | null;
-  /**
-   * Points per ₱1 of order total, e.g. 0.1 = 1pt/₱10
-   */
-  rate_per_peso?: number | null;
-  /**
-   * Minimum order total in PHP to earn (0 = none)
-   */
-  min_order_total?: number | null;
-  /**
-   * Max points per event (0 = uncapped)
-   */
-  cap_points?: number | null;
-  is_active?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Loyalty rewards catalog — burned with points, optionally issues a voucher
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "rewards".
- */
-export interface Reward {
-  id: number;
-  /**
-   * Customer-facing reward name
-   */
-  title: string;
-  /**
-   * Customer-facing details
-   */
-  description?: string | null;
-  /**
-   * Points burned on redeem (integer)
-   */
-  points_cost: number;
-  category: 'food' | 'delivery' | 'discount' | 'exclusive';
-  /**
-   * Reward artwork (optional)
-   */
-  image?: (number | null) | Media;
-  /**
-   * Remaining redemptions (empty = unlimited)
-   */
-  stock?: number | null;
-  /**
-   * Customer-facing terms list
-   */
-  terms?:
-    | {
-        term: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Optional voucher auto-claimed into the wallet on redeem
-   */
-  coupon?: (number | null) | Coupon;
-  /**
-   * Browse order — higher first
-   */
-  priority?: number | null;
-  is_active?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Loyalty challenges — progress auto-tracks, completion grants points
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "achievements".
- */
-export interface Achievement {
-  id: number;
-  title: string;
-  description?: string | null;
-  /**
-   * Points granted on completion (integer)
-   */
-  points_reward: number;
-  /**
-   * Counter that drives progress
-   */
-  metric: 'orders_count' | 'reviews_count' | 'total_spent';
-  /**
-   * Goal, e.g. 10 orders or ₱5000 spend
-   */
-  target: number;
-  /**
-   * Icon key for the client (e.g. target, star, crown)
-   */
-  icon?: string | null;
-  is_active?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Per-user challenge progress (auto-tracked, points on claim)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "user-achievements".
- */
-export interface UserAchievement {
-  id: number;
-  /**
-   * Progress owner (users id, not customers)
-   */
-  user: number | User;
-  achievement: number | Achievement;
-  progress: number;
-  /**
-   * Snapshot of the goal at completion time
-   */
-  target: number;
-  completed?: boolean | null;
-  /**
-   * Points granted (one-shot, idempotent)
-   */
-  claimed?: boolean | null;
-  completed_at?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -4198,495 +3225,6 @@ export interface Wishlist {
   createdAt: string;
 }
 /**
- * Support tickets submitted by customers, vendors, and drivers
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-tickets".
- */
-export interface SupportTicket {
-  id: number;
-  subject: string;
-  status: 'open' | 'in_progress' | 'waiting_for_user' | 'resolved' | 'closed';
-  priority: 'low' | 'medium' | 'high' | 'critical';
-  category: 'order_issue' | 'delivery' | 'payment_refund' | 'product' | 'account' | 'technical' | 'general';
-  /**
-   * The user who created the ticket (customer, vendor, or driver)
-   */
-  user: number | User;
-  /**
-   * Related order, when the ticket is about a specific order
-   */
-  order?: (number | null) | Order;
-  /**
-   * Related merchant outlet, when the ticket concerns a store
-   */
-  merchant?: (number | null) | Merchant;
-  /**
-   * Related product, when the ticket concerns a catalog item
-   */
-  product?: (number | null) | Product;
-  /**
-   * Support staff assigned to this ticket
-   */
-  assignedTo?: (number | null) | User;
-  attachments?: (number | Media)[] | null;
-  lastMessageAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Messages exchanged in support tickets
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-ticket-messages".
- */
-export interface SupportTicketMessage {
-  id: number;
-  ticket: number | SupportTicket;
-  sender: number | User;
-  message: {
-    root: {
-      type: string;
-      children: {
-        type: string;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  attachments?: (number | Media)[] | null;
-  isInternal?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Per-cycle membership invoice + provider ref + idempotency
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "subscription-invoices".
- */
-export interface SubscriptionInvoice {
-  id: number;
-  subscription: number | VendorSubscription;
-  vendor: number | Vendor;
-  plan: number | MembershipPlan;
-  invoice_number: string;
-  amount: number;
-  currency?: string | null;
-  commission_due?: number | null;
-  status?: ('pending' | 'paid' | 'failed' | 'past_due' | 'void' | 'refunded') | null;
-  billingReason?: ('initial' | 'upgrade' | 'downgrade' | 'renewal' | 'proration' | 'manual') | null;
-  prorationDelta?: number | null;
-  discount_amount?: number | null;
-  couponCode?: string | null;
-  payment_provider?: ('paymongo' | 'stripe' | 'manual') | null;
-  provider_payment_intent?: string | null;
-  payment_link_url?: string | null;
-  /**
-   * PayMongo payment link id (link_...) for Links checkouts
-   */
-  paymongo_link_id?: string | null;
-  /**
-   * PayMongo link reference_number — webhook join key
-   */
-  reference_number?: string | null;
-  period_start?: string | null;
-  period_end?: string | null;
-  due_at: string;
-  paid_at?: string | null;
-  receipt?: (number | null) | Media;
-  retry_count?: number | null;
-  failure_reason?: string | null;
-  idempotencyKey: string;
-  metadata?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Immutable commission accrual, refund reversal, and manually audited adjustment ledger.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-commission-entries".
- */
-export interface VendorCommissionEntry {
-  id: number;
-  vendor: number | Vendor;
-  order?: (number | null) | Order;
-  transaction?: (number | null) | Transaction;
-  entry_type: 'accrual' | 'reversal' | 'adjustment';
-  idempotency_key: string;
-  provider_refund_id?: string | null;
-  refund_amount?: number | null;
-  currency: string;
-  commission_percent: number;
-  /**
-   * Signed merchandise base after all product discounts; excludes delivery and other non-product charges. Pre-discount commission rules retain their gross item basis in the product breakdown.
-   */
-  commission_base_amount: number;
-  /**
-   * Signed total vendor-funded discount amount, including delivery discount share.
-   */
-  commission_vendor_discount: number;
-  /**
-   * Signed platform commission.
-   */
-  commission_amount: number;
-  /**
-   * Signed fixed fee charged once per paid order.
-   */
-  commission_transaction_fee: number;
-  /**
-   * Signed amount payable to vendor.
-   */
-  commission_vendor_net: number;
-  /**
-   * Signed seller-owned shipping proceeds; excluded from merchandise commission bases.
-   */
-  seller_shipping_proceeds: number;
-  commission_source: 'product' | 'product_category' | 'vendor' | 'category' | 'plan' | 'volume_tier' | 'global';
-  commission_rule?: (number | null) | CommissionRule;
-  /**
-   * Payment-time rolling 30-day net sales and the selected volume tier.
-   */
-  commission_volume_tier_snapshot?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Per-product method/rate, discounted and pre-discount bases, product discount allocation, quantity, commission, fee, and volume-tier snapshot when rates differ.
-   */
-  commission_product_breakdown?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Required explanation for an immutable manual adjustment.
-   */
-  adjustment_reason?: string | null;
-  /**
-   * Administrator who posted the adjustment.
-   */
-  adjustment_actor?: (number | null) | User;
-  effective_at: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Vendor payout requests and their audited lifecycle.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-withdrawal-requests".
- */
-export interface VendorWithdrawalRequest {
-  id: number;
-  vendor: number | Vendor;
-  amount: number;
-  currency: string;
-  status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
-  payout_destination: string;
-  payment_reference?: string | null;
-  reason?: string | null;
-  idempotency_key?: string | null;
-  requested_by: number | User;
-  requested_at: string;
-  decided_by?: (number | null) | User;
-  decided_at?: string | null;
-  paid_by?: (number | null) | User;
-  paid_at?: string | null;
-  cancelled_by?: (number | null) | User;
-  cancelled_at?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Materialized entitlement snapshot (one doc per vendor; gating reads this)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-entitlements".
- */
-export interface VendorEntitlement {
-  id: number;
-  vendor: number | Vendor;
-  subscription?: (number | null) | VendorSubscription;
-  plan?: (number | null) | MembershipPlan;
-  capabilities?: {
-    microstore?: boolean | null;
-    ads?: boolean | null;
-    analytics?: boolean | null;
-    api_access?: boolean | null;
-    promos?: boolean | null;
-    custom_shipping?: boolean | null;
-    multi_user?: boolean | null;
-    visibility_boost?: number | null;
-    support_sla?: ('none' | 'email' | 'priority' | 'dedicated') | null;
-  };
-  limits_snapshot?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  granted_at?: string | null;
-  expires_at?: string | null;
-  reason?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Immutable membership audit log (no update/delete)
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "membership-audit-log".
- */
-export interface MembershipAuditLog {
-  id: number;
-  vendor?: (number | null) | Vendor;
-  subscription?: (number | null) | VendorSubscription;
-  invoice?: (number | null) | SubscriptionInvoice;
-  action?:
-    | (
-        | 'grant'
-        | 'deny'
-        | 'upgrade'
-        | 'downgrade'
-        | 'renew'
-        | 'cancel'
-        | 'grace'
-        | 'override'
-        | 'entitlement_check'
-        | 'sync'
-        | 'vendor_registered'
-        | 'admin_approve'
-        | 'admin_waive'
-        | 'webhook_paid'
-        | 'webhook_failed'
-      )
-    | null;
-  plan_version?: number | null;
-  previous_plan?: (number | null) | MembershipPlan;
-  next_plan?: (number | null) | MembershipPlan;
-  reason?: string | null;
-  actor?: (number | null) | User;
-  metadata?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  eventId?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Private-circle invite codes. Admin supervises; members buy+sell with one account.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-invites".
- */
-export interface MemberInvite {
-  id: number;
-  /**
-   * Invite code, normalized to uppercase (min 6 chars)
-   */
-  code: string;
-  /**
-   * Optional invitee email
-   */
-  email?: string | null;
-  /**
-   * Invite lifecycle status
-   */
-  status: 'pending' | 'claimed' | 'revoked' | 'expired';
-  /**
-   * User who issued the invite (auto-set for member creators)
-   */
-  invitedBy: number | User;
-  /**
-   * User who redeemed the invite
-   */
-  claimedBy?: (number | null) | User;
-  /**
-   * Invite expiry (defaults to +30d on create)
-   */
-  expiresAt?: string | null;
-  /**
-   * When the invite was claimed
-   */
-  claimedAt?: string | null;
-  /**
-   * Internal notes about this invite
-   */
-  notes?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Private-circle listings. Members buy+sell with one account; admin supervises.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-listings".
- */
-export interface MemberListing {
-  id: number;
-  /**
-   * Listing owner (auto-set from the signed-in member)
-   */
-  seller: number | User;
-  /**
-   * Listing title (3-120 chars)
-   */
-  title: string;
-  /**
-   * Optional details (max 2000 chars)
-   */
-  description?: string | null;
-  /**
-   * Price in listing currency (>= 0)
-   */
-  price: number;
-  /**
-   * ISO currency code
-   */
-  currency?: string | null;
-  condition?: ('new' | 'like_new' | 'good' | 'fair' | 'for_parts') | null;
-  /**
-   * Optional free-form category
-   */
-  category?: string | null;
-  /**
-   * Available quantity (>= 1)
-   */
-  quantity?: number | null;
-  status: 'draft' | 'active' | 'reserved' | 'sold' | 'removed';
-  /**
-   * Up to 5 photos
-   */
-  images?:
-    | {
-        image: number | Media;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Optional meetup / handover notes
-   */
-  meetupNotes?: string | null;
-  /**
-   * Visible in the private catalog
-   */
-  isActive?: boolean | null;
-  /**
-   * When the listing was sold
-   */
-  soldAt?: string | null;
-  /**
-   * Buyer recorded when the listing is sold
-   */
-  buyer?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Private-circle orders. Buyer+seller share one member account type; admin supervises.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-orders".
- */
-export interface MemberOrder {
-  id: number;
-  /**
-   * Listing being purchased (immutable)
-   */
-  listing: number | MemberListing;
-  /**
-   * Buying member (auto-set from the signed-in user)
-   */
-  buyer: number | User;
-  /**
-   * Selling member (snapshot from the listing)
-   */
-  seller: number | User;
-  /**
-   * Agreed price snapshot (>= 0, immutable)
-   */
-  price: number;
-  /**
-   * Quantity purchased (>= 1)
-   */
-  quantity?: number | null;
-  status: 'pending' | 'confirmed' | 'handed_over' | 'completed' | 'cancelled';
-  /**
-   * Handover / meetup coordination notes
-   */
-  meetupNotes?: string | null;
-  /**
-   * Reason when the order is cancelled
-   */
-  cancelledReason?: string | null;
-  /**
-   * When the order completed
-   */
-  completedAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * One-time lifetime membership fee payments for unified marketplace members
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-membership-payments".
- */
-export interface MemberMembershipPayment {
-  id: number;
-  user?: (number | null) | User;
-  /**
-   * Fixed one-time membership fee in PHP
-   */
-  amount: number;
-  currency: string;
-  status: string;
-  paymentProvider: string;
-  paymentReference: string;
-  providerReference?: string | null;
-  providerClientKey?: string | null;
-  paymentLinkId?: string | null;
-  checkoutUrl?: string | null;
-  memberMembershipIdempotencyKey: string;
-  paidAt?: string | null;
-  failureReason?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents".
  */
@@ -4696,18 +3234,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
-      } | null)
-    | ({
-        relationTo: 'notification-preferences';
-        value: number | NotificationPreference;
-      } | null)
-    | ({
-        relationTo: 'devices';
-        value: number | Device;
-      } | null)
-    | ({
-        relationTo: 'payment-methods';
-        value: number | PaymentMethod;
       } | null)
     | ({
         relationTo: 'customers';
@@ -4766,10 +3292,6 @@ export interface PayloadLockedDocument {
         value: number | Merchant;
       } | null)
     | ({
-        relationTo: 'seller-shipping-zones';
-        value: number | SellerShippingZone;
-      } | null)
-    | ({
         relationTo: 'drivers';
         value: number | Driver;
       } | null)
@@ -4822,40 +3344,8 @@ export interface PayloadLockedDocument {
         value: number | OrderDiscount;
       } | null)
     | ({
-        relationTo: 'wallets';
-        value: number | Wallet;
-      } | null)
-    | ({
-        relationTo: 'wallet-transactions';
-        value: number | WalletTransaction;
-      } | null)
-    | ({
-        relationTo: 'wallet-topups';
-        value: number | WalletTopup;
-      } | null)
-    | ({
         relationTo: 'coupons';
         value: number | Coupon;
-      } | null)
-    | ({
-        relationTo: 'coupon-claims';
-        value: number | CouponClaim;
-      } | null)
-    | ({
-        relationTo: 'point-rules';
-        value: number | PointRule;
-      } | null)
-    | ({
-        relationTo: 'rewards';
-        value: number | Reward;
-      } | null)
-    | ({
-        relationTo: 'achievements';
-        value: number | Achievement;
-      } | null)
-    | ({
-        relationTo: 'user-achievements';
-        value: number | UserAchievement;
       } | null)
     | ({
         relationTo: 'coupon-redemptions';
@@ -4952,62 +3442,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'wishlists';
         value: number | Wishlist;
-      } | null)
-    | ({
-        relationTo: 'support-tickets';
-        value: number | SupportTicket;
-      } | null)
-    | ({
-        relationTo: 'support-ticket-messages';
-        value: number | SupportTicketMessage;
-      } | null)
-    | ({
-        relationTo: 'membership-plans';
-        value: number | MembershipPlan;
-      } | null)
-    | ({
-        relationTo: 'vendor-subscriptions';
-        value: number | VendorSubscription;
-      } | null)
-    | ({
-        relationTo: 'subscription-invoices';
-        value: number | SubscriptionInvoice;
-      } | null)
-    | ({
-        relationTo: 'commission-rules';
-        value: number | CommissionRule;
-      } | null)
-    | ({
-        relationTo: 'vendor-commission-entries';
-        value: number | VendorCommissionEntry;
-      } | null)
-    | ({
-        relationTo: 'vendor-withdrawal-requests';
-        value: number | VendorWithdrawalRequest;
-      } | null)
-    | ({
-        relationTo: 'vendor-entitlements';
-        value: number | VendorEntitlement;
-      } | null)
-    | ({
-        relationTo: 'membership-audit-log';
-        value: number | MembershipAuditLog;
-      } | null)
-    | ({
-        relationTo: 'member-invites';
-        value: number | MemberInvite;
-      } | null)
-    | ({
-        relationTo: 'member-listings';
-        value: number | MemberListing;
-      } | null)
-    | ({
-        relationTo: 'member-orders';
-        value: number | MemberOrder;
-      } | null)
-    | ({
-        relationTo: 'member-membership-payments';
-        value: number | MemberMembershipPayment;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -5070,8 +3504,6 @@ export interface UsersSelect<T extends boolean = true> {
   completeAddress?: T;
   role?: T;
   isActive?: T;
-  memberMembershipStatus?: T;
-  memberMembershipPaidAt?: T;
   lastLogin?: T;
   profilePicture?: T;
   resetPasswordTokens?:
@@ -5081,23 +3513,6 @@ export interface UsersSelect<T extends boolean = true> {
         expiresAt?: T;
         id?: T;
       };
-  emailChangeTokens?:
-    | T
-    | {
-        token?: T;
-        expiresAt?: T;
-        newEmail?: T;
-        id?: T;
-      };
-  emailVerifiedAt?: T;
-  phoneVerifiedAt?: T;
-  preferredLanguage?: T;
-  timezone?: T;
-  currency?: T;
-  marketingOptIn?: T;
-  dataConsentAt?: T;
-  deactivatedAt?: T;
-  deleteRequestedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   enableAPIKey?: T;
@@ -5117,52 +3532,6 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "notification-preferences_select".
- */
-export interface NotificationPreferencesSelect<T extends boolean = true> {
-  user?: T;
-  orderEmail?: T;
-  orderPush?: T;
-  orderSms?: T;
-  promoEmail?: T;
-  promoPush?: T;
-  promoSms?: T;
-  accountEmail?: T;
-  marketingOptIn?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "devices_select".
- */
-export interface DevicesSelect<T extends boolean = true> {
-  user?: T;
-  pushToken?: T;
-  platform?: T;
-  appVersion?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "payment-methods_select".
- */
-export interface PaymentMethodsSelect<T extends boolean = true> {
-  user?: T;
-  provider?: T;
-  providerMethodId?: T;
-  brand?: T;
-  last4?: T;
-  expMonth?: T;
-  expYear?: T;
-  nickname?: T;
-  isDefault?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -5435,31 +3804,6 @@ export interface VendorsSelect<T extends boolean = true> {
         twitter?: T;
         website?: T;
       };
-  currentSubscription?: T;
-  subscriptionStatus?: T;
-  subscriptionExpiresAt?: T;
-  graceEndsAt?: T;
-  trialEndsAt?: T;
-  waivedUntil?: T;
-  waiveReason?: T;
-  suspendedReason?: T;
-  grandfatheredBasic?: T;
-  grandfatheredAt?: T;
-  commissionOverride?:
-    | T
-    | {
-        commission_percent?: T;
-        transaction_fee?: T;
-        rule?: T;
-      };
-  kycDocs?:
-    | T
-    | {
-        docType?: T;
-        media?: T;
-        id?: T;
-      };
-  lastEntitlementSync?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -5493,8 +3837,6 @@ export interface MerchantsSelect<T extends boolean = true> {
         estimatedDeliveryTimeMinutes?: T;
         maxDeliveryTimeMinutes?: T;
       };
-  seller_pickup_enabled?: T;
-  seller_pickup_instructions?: T;
   media?:
     | T
     | {
@@ -5534,28 +3876,6 @@ export interface MerchantsSelect<T extends boolean = true> {
   is_currently_delivering?: T;
   next_available_slot?: T;
   timezone?: T;
-  isFeatured?: T;
-  listingBoost?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "seller-shipping-zones_select".
- */
-export interface SellerShippingZonesSelect<T extends boolean = true> {
-  merchant?: T;
-  zoneId?: T;
-  name?: T;
-  enabled?: T;
-  displayOrder?: T;
-  areas?: T;
-  geometry?: T;
-  deliveryFee?: T;
-  minimumOrderAmount?: T;
-  freeDeliveryThreshold?: T;
-  estimatedDeliveryMinMinutes?: T;
-  estimatedDeliveryMaxMinutes?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -5599,7 +3919,6 @@ export interface MerchantCategoriesSelect<T extends boolean = true> {
   isActive?: T;
   isFeatured?: T;
   icon?: T;
-  commissionOverridePct?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -5648,7 +3967,6 @@ export interface ProductCategoriesSelect<T extends boolean = true> {
  * via the `definition` "products_select".
  */
 export interface ProductsSelect<T extends boolean = true> {
-  approvalStatus?: T;
   createdByVendor?: T;
   createdByMerchant?: T;
   productType?: T;
@@ -5660,7 +3978,6 @@ export interface ProductsSelect<T extends boolean = true> {
   categories?: T;
   sku?: T;
   basePrice?: T;
-  vendorCost?: T;
   compareAtPrice?: T;
   media?:
     | T
@@ -5722,31 +4039,11 @@ export interface OrdersSelect<T extends boolean = true> {
   total?: T;
   subtotal?: T;
   delivery_fee?: T;
-  seller_shipping_snapshot?: T;
-  checkout_idempotency_key?: T;
-  seller_shipping_proceeds?: T;
-  seller_carrier_name?: T;
-  seller_tracking_reference?: T;
-  seller_tracking_url?: T;
   platform_fee?: T;
   priority_fee?: T;
   discount_total?: T;
-  commission_percent?: T;
-  commission_base_amount?: T;
-  commission_vendor_discount?: T;
-  commission_amount?: T;
-  commission_transaction_fee?: T;
-  commission_vendor_net?: T;
-  commission_source?: T;
-  commission_volume_tier_snapshot?: T;
-  commission_product_breakdown?: T;
-  commission_rule?: T;
-  commission_status?: T;
-  commission_calculated_at?: T;
   coupon_code?: T;
   free_delivery_applied?: T;
-  wallet_amount_used?: T;
-  paid_with_wallet?: T;
   notes?: T;
   placed_at?: T;
   lalamove_order_id?: T;
@@ -5766,7 +4063,6 @@ export interface OrderItemsSelect<T extends boolean = true> {
   merchant_product?: T;
   product_name_snapshot?: T;
   price_at_purchase?: T;
-  vendor_cost_at_purchase?: T;
   quantity?: T;
   options_snapshot?: T;
   total_price?: T;
@@ -5804,15 +4100,11 @@ export interface DeliveryLocationsSelect<T extends boolean = true> {
 export interface TransactionsSelect<T extends boolean = true> {
   order?: T;
   payment_intent_id?: T;
-  payment_id?: T;
   payment_method?: T;
   amount?: T;
   currency?: T;
   status?: T;
   paid_at?: T;
-  refunded_amount?: T;
-  last_refund_id?: T;
-  refund_event_amount?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -5900,80 +4192,16 @@ export interface OrderDiscountsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallets_select".
- */
-export interface WalletsSelect<T extends boolean = true> {
-  customer?: T;
-  balance?: T;
-  currency?: T;
-  status?: T;
-  total_topped_up?: T;
-  total_spent?: T;
-  total_cashback?: T;
-  total_refunded?: T;
-  points_balance?: T;
-  points_earned?: T;
-  points_redeemed?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallet-transactions_select".
- */
-export interface WalletTransactionsSelect<T extends boolean = true> {
-  wallet?: T;
-  customer?: T;
-  type?: T;
-  amount?: T;
-  balance_after?: T;
-  points?: T;
-  points_balance_after?: T;
-  order?: T;
-  payment_intent_id?: T;
-  gateway?: T;
-  idempotency_key?: T;
-  status?: T;
-  expires_at?: T;
-  meta?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "wallet-topups_select".
- */
-export interface WalletTopupsSelect<T extends boolean = true> {
-  wallet?: T;
-  customer?: T;
-  amount?: T;
-  currency?: T;
-  gateway?: T;
-  payment_intent_id?: T;
-  status?: T;
-  paid_at?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "coupons_select".
  */
 export interface CouponsSelect<T extends boolean = true> {
   code?: T;
   description?: T;
-  title?: T;
-  short_copy?: T;
-  image?: T;
-  priority?: T;
-  featured?: T;
-  claimable?: T;
   status?: T;
   discount_type?: T;
   amount?: T;
   max_discount_amount?: T;
   applies_to?: T;
-  membershipPlanWhitelist?: T;
   free_delivery?: T;
   delivery_discount_cap?: T;
   vendor?: T;
@@ -6008,85 +4236,6 @@ export interface CouponsSelect<T extends boolean = true> {
       };
   funded_by?: T;
   vendor_share_pct?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "coupon-claims_select".
- */
-export interface CouponClaimsSelect<T extends boolean = true> {
-  coupon?: T;
-  customer?: T;
-  status?: T;
-  claimed_at?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "point-rules_select".
- */
-export interface PointRulesSelect<T extends boolean = true> {
-  event?: T;
-  points?: T;
-  rate_per_peso?: T;
-  min_order_total?: T;
-  cap_points?: T;
-  is_active?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "rewards_select".
- */
-export interface RewardsSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  points_cost?: T;
-  category?: T;
-  image?: T;
-  stock?: T;
-  terms?:
-    | T
-    | {
-        term?: T;
-        id?: T;
-      };
-  coupon?: T;
-  priority?: T;
-  is_active?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "achievements_select".
- */
-export interface AchievementsSelect<T extends boolean = true> {
-  title?: T;
-  description?: T;
-  points_reward?: T;
-  metric?: T;
-  target?: T;
-  icon?: T;
-  is_active?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "user-achievements_select".
- */
-export interface UserAchievementsSelect<T extends boolean = true> {
-  user?: T;
-  achievement?: T;
-  progress?: T;
-  target?: T;
-  completed?: T;
-  claimed?: T;
-  completed_at?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -6486,374 +4635,6 @@ export interface WishlistsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-tickets_select".
- */
-export interface SupportTicketsSelect<T extends boolean = true> {
-  subject?: T;
-  status?: T;
-  priority?: T;
-  category?: T;
-  user?: T;
-  order?: T;
-  merchant?: T;
-  product?: T;
-  assignedTo?: T;
-  attachments?: T;
-  lastMessageAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "support-ticket-messages_select".
- */
-export interface SupportTicketMessagesSelect<T extends boolean = true> {
-  ticket?: T;
-  sender?: T;
-  message?: T;
-  attachments?: T;
-  isInternal?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "membership-plans_select".
- */
-export interface MembershipPlansSelect<T extends boolean = true> {
-  name?: T;
-  slug?: T;
-  description?: T;
-  price?: T;
-  currency?: T;
-  billing_interval?: T;
-  trial_days?: T;
-  grace_days?: T;
-  commission_percent?: T;
-  transaction_fee?: T;
-  limits?:
-    | T
-    | {
-        max_products?: T;
-        max_merchants?: T;
-        max_images?: T;
-        storage_mb?: T;
-        staff_seats?: T;
-        monthly_gmv_cap?: T;
-        order_cap?: T;
-      };
-  allowed_categories?: T;
-  allowed_business_types?: T;
-  capabilities?:
-    | T
-    | {
-        microstore?: T;
-        ads?: T;
-        analytics?: T;
-        api_access?: T;
-        promos?: T;
-        custom_shipping?: T;
-        multi_user?: T;
-        visibility_boost?: T;
-        support_sla?: T;
-      };
-  status?: T;
-  display_order?: T;
-  is_fallback_basic?: T;
-  stripe_product_id?: T;
-  stripe_price_id?: T;
-  paymongo_plan_ref?: T;
-  version?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-subscriptions_select".
- */
-export interface VendorSubscriptionsSelect<T extends boolean = true> {
-  vendor?: T;
-  plan?: T;
-  plan_version?: T;
-  plan_snapshot?: T;
-  status?: T;
-  billing_interval?: T;
-  current_period_start?: T;
-  current_period_end?: T;
-  trial_ends_at?: T;
-  grace_ends_at?: T;
-  cancel_at?: T;
-  cancelled_at?: T;
-  cancelAtPeriodEnd?: T;
-  scheduledPlan?: T;
-  scheduledEffectiveAt?: T;
-  auto_renew?: T;
-  payment_provider?: T;
-  provider_customer_id?: T;
-  provider_subscription_id?: T;
-  idempotencyKey?: T;
-  retryCount?: T;
-  lastRetryAt?: T;
-  waivedUntil?: T;
-  waiveReason?: T;
-  suspendReason?: T;
-  usage?:
-    | T
-    | {
-        products_used?: T;
-        merchants_used?: T;
-        storage_mb_used?: T;
-        gmv_current_period?: T;
-        orders_current_period?: T;
-        last_reset_at?: T;
-      };
-  grandfathered?: T;
-  grandfather_notes?: T;
-  meta?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "subscription-invoices_select".
- */
-export interface SubscriptionInvoicesSelect<T extends boolean = true> {
-  subscription?: T;
-  vendor?: T;
-  plan?: T;
-  invoice_number?: T;
-  amount?: T;
-  currency?: T;
-  commission_due?: T;
-  status?: T;
-  billingReason?: T;
-  prorationDelta?: T;
-  discount_amount?: T;
-  couponCode?: T;
-  payment_provider?: T;
-  provider_payment_intent?: T;
-  payment_link_url?: T;
-  paymongo_link_id?: T;
-  reference_number?: T;
-  period_start?: T;
-  period_end?: T;
-  due_at?: T;
-  paid_at?: T;
-  receipt?: T;
-  retry_count?: T;
-  failure_reason?: T;
-  idempotencyKey?: T;
-  metadata?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "commission-rules_select".
- */
-export interface CommissionRulesSelect<T extends boolean = true> {
-  name?: T;
-  scope?: T;
-  priority?: T;
-  plan?: T;
-  category?: T;
-  vendor?: T;
-  product?: T;
-  product_category?: T;
-  commission_method?: T;
-  commission_value?: T;
-  commission_percent?: T;
-  transaction_fee?: T;
-  effective_from?: T;
-  effective_to?: T;
-  is_active?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-commission-entries_select".
- */
-export interface VendorCommissionEntriesSelect<T extends boolean = true> {
-  vendor?: T;
-  order?: T;
-  transaction?: T;
-  entry_type?: T;
-  idempotency_key?: T;
-  provider_refund_id?: T;
-  refund_amount?: T;
-  currency?: T;
-  commission_percent?: T;
-  commission_base_amount?: T;
-  commission_vendor_discount?: T;
-  commission_amount?: T;
-  commission_transaction_fee?: T;
-  commission_vendor_net?: T;
-  seller_shipping_proceeds?: T;
-  commission_source?: T;
-  commission_rule?: T;
-  commission_volume_tier_snapshot?: T;
-  commission_product_breakdown?: T;
-  adjustment_reason?: T;
-  adjustment_actor?: T;
-  effective_at?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-withdrawal-requests_select".
- */
-export interface VendorWithdrawalRequestsSelect<T extends boolean = true> {
-  vendor?: T;
-  amount?: T;
-  currency?: T;
-  status?: T;
-  payout_destination?: T;
-  payment_reference?: T;
-  reason?: T;
-  idempotency_key?: T;
-  requested_by?: T;
-  requested_at?: T;
-  decided_by?: T;
-  decided_at?: T;
-  paid_by?: T;
-  paid_at?: T;
-  cancelled_by?: T;
-  cancelled_at?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "vendor-entitlements_select".
- */
-export interface VendorEntitlementsSelect<T extends boolean = true> {
-  vendor?: T;
-  subscription?: T;
-  plan?: T;
-  capabilities?:
-    | T
-    | {
-        microstore?: T;
-        ads?: T;
-        analytics?: T;
-        api_access?: T;
-        promos?: T;
-        custom_shipping?: T;
-        multi_user?: T;
-        visibility_boost?: T;
-        support_sla?: T;
-      };
-  limits_snapshot?: T;
-  granted_at?: T;
-  expires_at?: T;
-  reason?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "membership-audit-log_select".
- */
-export interface MembershipAuditLogSelect<T extends boolean = true> {
-  vendor?: T;
-  subscription?: T;
-  invoice?: T;
-  action?: T;
-  plan_version?: T;
-  previous_plan?: T;
-  next_plan?: T;
-  reason?: T;
-  actor?: T;
-  metadata?: T;
-  eventId?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-invites_select".
- */
-export interface MemberInvitesSelect<T extends boolean = true> {
-  code?: T;
-  email?: T;
-  status?: T;
-  invitedBy?: T;
-  claimedBy?: T;
-  expiresAt?: T;
-  claimedAt?: T;
-  notes?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-listings_select".
- */
-export interface MemberListingsSelect<T extends boolean = true> {
-  seller?: T;
-  title?: T;
-  description?: T;
-  price?: T;
-  currency?: T;
-  condition?: T;
-  category?: T;
-  quantity?: T;
-  status?: T;
-  images?:
-    | T
-    | {
-        image?: T;
-        id?: T;
-      };
-  meetupNotes?: T;
-  isActive?: T;
-  soldAt?: T;
-  buyer?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-orders_select".
- */
-export interface MemberOrdersSelect<T extends boolean = true> {
-  listing?: T;
-  buyer?: T;
-  seller?: T;
-  price?: T;
-  quantity?: T;
-  status?: T;
-  meetupNotes?: T;
-  cancelledReason?: T;
-  completedAt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-membership-payments_select".
- */
-export interface MemberMembershipPaymentsSelect<T extends boolean = true> {
-  user?: T;
-  amount?: T;
-  currency?: T;
-  status?: T;
-  paymentProvider?: T;
-  paymentReference?: T;
-  providerReference?: T;
-  providerClientKey?: T;
-  paymentLinkId?: T;
-  checkoutUrl?: T;
-  memberMembershipIdempotencyKey?: T;
-  paidAt?: T;
-  failureReason?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-locked-documents_select".
  */
 export interface PayloadLockedDocumentsSelect<T extends boolean = true> {
@@ -6899,59 +4680,6 @@ export interface SystemSetting {
    */
   couponsEnabled?: boolean | null;
   /**
-   * Global kill-switch for loyalty earn/redeem. When off, no points move.
-   */
-  pointsEnabled?: boolean | null;
-  /**
-   * Earned lots expire after this many days (0 = never). Swept by POST /api/points/sweep.
-   */
-  pointsExpiryDays?: number | null;
-  /**
-   * Vendor membership kill-switch + billing defaults (Phase 0)
-   */
-  membership?: {
-    membershipEnabled?: boolean | null;
-    membershipEnforced?: boolean | null;
-    grandfatherBasicEnabled?: boolean | null;
-    trialDaysDefault?: number | null;
-    graceDaysDefault?: number | null;
-    dunningMaxRetries?: number | null;
-    dunningSchedule?:
-      | {
-          [k: string]: unknown;
-        }
-      | unknown[]
-      | string
-      | number
-      | boolean
-      | null;
-    fallbackBasicPlanSlug?: string | null;
-    commissionDefaultPct?: number | null;
-    payProviderDefault?: ('paymongo' | 'stripe' | 'manual') | null;
-    /**
-     * When on, the Next alias POST /api/webhooks/paymongo-membership returns 410 so all traffic uses the canonical Payload endpoint /api/paymongo-membership/webhook.
-     */
-    paymongoMembershipDisabled?: boolean | null;
-    /**
-     * Fixed lifetime fee for a unified marketplace member. Set a positive amount before enabling member registration; zero disables paid sign-up.
-     */
-    memberMembershipFeePhp?: number | null;
-  };
-  /**
-   * Optional fallback commission rates selected by each vendor’s net paid product sales in the 30 days ending at payment time. Product discounts and successful refund amounts reduce sales; delivery and cancelled orders are excluded. The current paid order’s eligible product subtotal after product discounts is included. The highest qualifying threshold wins; row order does not matter.
-   */
-  commissionVolumeTiers?:
-    | {
-        name: string;
-        /**
-         * PHP threshold, inclusive, up to two decimal places. The highest qualifying threshold is selected.
-         */
-        minimumNetSales: number;
-        commissionPercent: number;
-        id?: string | null;
-      }[]
-    | null;
-  /**
    * Select which delivery provider to use for order bookings.
    */
   deliveryProvider: 'lalamove' | 'native';
@@ -6989,32 +4717,6 @@ export interface SystemSetting {
 export interface SystemSettingsSelect<T extends boolean = true> {
   maintenanceMode?: T;
   couponsEnabled?: T;
-  pointsEnabled?: T;
-  pointsExpiryDays?: T;
-  membership?:
-    | T
-    | {
-        membershipEnabled?: T;
-        membershipEnforced?: T;
-        grandfatherBasicEnabled?: T;
-        trialDaysDefault?: T;
-        graceDaysDefault?: T;
-        dunningMaxRetries?: T;
-        dunningSchedule?: T;
-        fallbackBasicPlanSlug?: T;
-        commissionDefaultPct?: T;
-        payProviderDefault?: T;
-        paymongoMembershipDisabled?: T;
-        memberMembershipFeePhp?: T;
-      };
-  commissionVolumeTiers?:
-    | T
-    | {
-        name?: T;
-        minimumNetSales?: T;
-        commissionPercent?: T;
-        id?: T;
-      };
   deliveryProvider?: T;
   lalamove?:
     | T

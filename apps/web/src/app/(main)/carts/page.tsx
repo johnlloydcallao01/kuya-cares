@@ -8,14 +8,10 @@ import { createPortal } from 'react-dom';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export default function CartPage() {
-  const { items, isLoading, error, reload, clearMerchantCart } = useCart();
+  const { items, isLoading, removeItem } = useCart();
   const router = useRouter();
   const [activeMerchantId, setActiveMerchantId] = useState<number | null>(null);
   const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('en-PH', {
@@ -79,9 +75,10 @@ export default function CartPage() {
 
   const handleDeleteCart = async () => {
     if (activeMerchantId == null) return;
-    // Parallel soft-removes (mobile clearMerchantCart parity) — the old
-    // sequential loop stalled multi-item carts on one slow request.
-    await clearMerchantCart(activeMerchantId);
+    const toRemove = items.filter((item) => item.merchant === activeMerchantId);
+    for (const item of toRemove) {
+      await removeItem(item.id);
+    }
     setActiveMerchantId(null);
   };
 
@@ -95,8 +92,8 @@ export default function CartPage() {
 
   if (isLoading && items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
-        <div className="bg-white dark:bg-[#111111] shadow-sm">
+      <div className="min-h-screen bg-gray-50" style={{ backgroundColor: '#f9fafb' }}>
+        <div className="bg-white shadow-sm">
           <div className="px-2.5 py-4">
             <div className="flex items-center justify-between">
               <div className="h-6 w-32 bg-transparent" />
@@ -112,7 +109,7 @@ export default function CartPage() {
             {Array.from({ length: 2 }).map((_, index) => (
               <div
                 key={index}
-                className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626]"
+                className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -158,55 +155,47 @@ export default function CartPage() {
 
   if (!isLoading && items.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+      <div className="min-h-screen bg-gray-50" style={{ backgroundColor: '#f9fafb' }}>
         {/* Header */}
-        <div className="bg-white dark:bg-[#111111] shadow-sm">
+        <div className="bg-white shadow-sm">
           <div className="px-2.5 py-4">
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold text-gray-900">Your Carts</h1>
+              <div className="flex items-center space-x-3">
+                <button className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <i className="fas fa-search text-gray-600"></i>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Empty Cart State */}
         <div className="flex flex-col items-center justify-center px-2.5 py-16">
-          <div className="w-24 h-24 bg-gray-100 dark:bg-[#1c1c1c] rounded-full flex items-center justify-center mb-6">
+          <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-6">
             <i className="fas fa-shopping-cart text-3xl text-gray-400"></i>
           </div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">Your cart is empty</h2>
-          <p className="text-gray-600 dark:text-[#d4d4d8] text-center mb-8 max-w-sm">
-            {error
-              ? `We couldn't load your cart (${error}). Check your connection and try again.`
-              : "Looks like you haven't added any items to your cart yet. Start browsing to find delicious food!"}
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Your cart is empty</h2>
+          <p className="text-gray-600 text-center mb-8 max-w-sm">
+            Looks like you haven&apos;t added any items to your cart yet. Start browsing to find delicious food!
           </p>
-          {error ? (
-            <button
-              className="text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 transition-colors"
-              style={{ backgroundColor: '#239459' }}
-              onClick={() => reload()}
-            >
-              <i className="fas fa-redo mr-2"></i>
-              Retry
-            </button>
-          ) : (
-            <button
-              className="text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 transition-colors"
-              style={{ backgroundColor: '#239459' }}
-              onClick={() => router.push('/' as any)}
-            >
-              <i className="fas fa-utensils mr-2"></i>
-              Browse Merchants
-            </button>
-          )}
+          <button 
+            className="text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 transition-colors"
+            style={{backgroundColor: '#eba236'}}
+            onClick={() => router.push('/' as any)}
+          >
+            <i className="fas fa-utensils mr-2"></i>
+            Browse Restaurants
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+    <div className="min-h-screen bg-gray-50" style={{ backgroundColor: '#f9fafb' }}>
       {/* Header */}
-      <div className="bg-white dark:bg-[#111111] shadow-sm">
+      <div className="bg-white shadow-sm">
           <div className="px-2.5 py-4">
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold text-gray-900">Your Carts</h1>
@@ -225,11 +214,11 @@ export default function CartPage() {
           {merchantGroups.map((group) => (
             <div
               key={group.merchantId}
-              className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] overflow-hidden min-w-0"
+              className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden flex-shrink-0">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden">
                     {group.merchantLogoUrl ? (
                       <ImageWrapper
                         src={group.merchantLogoUrl}
@@ -242,13 +231,13 @@ export default function CartPage() {
                       <i className="fas fa-store text-gray-500 text-sm"></i>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 overflow-hidden">
-                    <h2 className="font-semibold text-gray-900 text-sm leading-snug whitespace-normal break-words">
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-gray-900 text-sm leading-tight truncate">
                       {group.merchantName}
                     </h2>
                     <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
                       <span>10-25 mins</span>
-                      <span className="flex items-center gap-1 text-[#239459] font-medium">
+                      <span className="flex items-center gap-1 text-pink-500 font-medium">
                         <i className="fas fa-motorcycle text-[11px]"></i>
                         <span>Free</span>
                       </span>
@@ -257,7 +246,7 @@ export default function CartPage() {
                 </div>
                 <button
                   type="button"
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 flex-shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100"
                   aria-label="More options"
                   onClick={() => setActiveMerchantId(group.merchantId)}
                 >
@@ -265,12 +254,12 @@ export default function CartPage() {
                 </button>
               </div>
 
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 overflow-x-auto min-w-0 flex-1">
+              <div className="mt-4 flex items-center justify-between">
+                <div className="flex items-center gap-2 overflow-x-auto">
                   {group.items.map((item) => (
                     <div
                       key={item.id}
-                      className="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden flex-shrink-0 relative"
+                      className="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden flex-shrink-0"
                     >
                       {item.imageUrl ? (
                         <ImageWrapper
@@ -282,13 +271,6 @@ export default function CartPage() {
                         />
                       ) : (
                         <span className="text-[10px] text-gray-400">No image</span>
-                      )}
-                      {/* Quantity badge (mobile parity): only when qty > 1. */}
-                      {item.quantity > 1 && (
-                        <span className="absolute -top-0 -right-0 min-w-[20px] h-5 px-1 rounded-full text-white text-[11px] font-bold flex items-center justify-center"
-                          style={{ backgroundColor: '#F59E0B' }}>
-                          {item.quantity > 99 ? '99+' : item.quantity}
-                        </span>
                       )}
                     </div>
                   ))}
@@ -338,7 +320,7 @@ export default function CartPage() {
               onClick={() => setActiveMerchantId(null)}
               aria-label="Close cart options"
             />
-            <div className="w-full bg-white dark:bg-[#111111] rounded-t-2xl pt-3 pb-4 px-4 space-y-1">
+            <div className="w-full bg-white rounded-t-2xl pt-3 pb-4 px-4 space-y-1">
               <div className="flex justify-center mb-2">
                 <div className="w-10 h-1 rounded-full bg-gray-300" />
               </div>
@@ -366,7 +348,7 @@ export default function CartPage() {
                 type="button"
                 onClick={() => setActiveMerchantId(null)}
                 className="w-full mt-2 rounded-full py-2.5 text-sm font-semibold text-white"
-                style={{ backgroundColor: '#239459' }}
+                style={{ backgroundColor: '#e81c63' }}
               >
                 Close
               </button>

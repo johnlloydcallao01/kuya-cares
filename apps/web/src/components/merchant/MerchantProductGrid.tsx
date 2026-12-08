@@ -3,12 +3,11 @@
 import React from "react";
 import Image from "@/components/ui/ImageWrapper";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import SearchField from "@/components/ui/SearchField";
 import MerchantProductCategoriesCarousel from "@/components/merchant/MerchantProductCategoriesCarousel";
 import MerchantSearchModal from "@/components/merchant/MerchantSearchModal";
 import { useCart } from "@/contexts/CartContext";
-import { toast } from "react-hot-toast";
 
 type ProductCardItem = {
   id: string | number;
@@ -28,41 +27,27 @@ type MerchantCategoryDisplay = {
   media?: { icon?: any | null };
 };
 
-export default function MerchantProductGrid({ products, categories, requiredModifierProductIds }: { products: ProductCardItem[]; categories?: MerchantCategoryDisplay[]; requiredModifierProductIds?: Set<string | number> }) {
+export default function MerchantProductGrid({ products, categories }: { products: ProductCardItem[]; categories?: MerchantCategoryDisplay[] }) {
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<number | null>(null);
   const sectionRefs = React.useRef<Map<number, HTMLElement>>(new Map());
   const sentinelRefs = React.useRef<Map<number, HTMLElement>>(new Map());
   const [visibleCounts, setVisibleCounts] = React.useState<Record<number, number>>({});
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const pathname = usePathname();
-  const router = useRouter();
   const { addToCart } = useCart();
   const handleAddToCart = React.useCallback(
     async (p: ProductCardItem) => {
-      // Mobile parity (MerchantScreen.handleAddToCart): variable/grouped
-      // products — and simple items carrying REQUIRED modifier groups — MUST
-      // be configured on the product page. POSTing either is a guaranteed
-      // CMS 400/500. Route there instead.
-      const pType = String((p as any).productType || 'simple').toLowerCase();
-      const numericPid = typeof p.id === 'number' ? p.id : Number(String(p.id).split('-').pop() || '');
-      const needsConfig = pType !== 'simple' || (Number.isFinite(numericPid) && (requiredModifierProductIds?.has(numericPid) || requiredModifierProductIds?.has(String((p as any).id)) || false));
-      const slugId = (() => {
-        const parts = String(pathname || "").split("/").filter(Boolean);
-        const idx = parts.indexOf("merchant");
-        return idx >= 0 && parts[idx + 1] ? parts[idx + 1] : "";
-      })();
-      if (needsConfig) {
-        const productSlugId = `${toSlug(p.name)}-${p.id}`;
-        router.push((slugId ? `/merchant/${slugId}/${productSlugId}` : `/merchant/${productSlugId}`) as any);
-        return;
-      }
+      const path = String(pathname || "");
+      const parts = path.split("/").filter(Boolean);
+      const idx = parts.indexOf("merchant");
+      const slugId = idx >= 0 && parts[idx + 1] ? parts[idx + 1] : "";
       const merchantId = slugId ? Number(slugId.split("-").pop() || "") : NaN;
       if (!merchantId || Number.isNaN(merchantId)) return;
 
       const productId = typeof p.id === "number" ? p.id : Number(String(p.id).split("-").pop() || "");
       if (!productId || Number.isNaN(productId)) return;
 
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://cms.kuyacares.com/api";
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://cms.tap2goph.com/api";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers["Authorization"] = `users API-Key ${apiKey}`;
@@ -85,25 +70,10 @@ export default function MerchantProductGrid({ products, categories, requiredModi
           priceAtAdd: p.basePrice ?? 0,
           compareAtPrice: p.compareAtPrice ?? null,
         });
-        toast.success('Added to cart');
-      } catch (e: any) {
-        // Never fail silently: a swallowed add leaves the cart "always empty"
-        // with zero feedback. Login-gate message is user-ready as-is.
-        toast.error(e?.message || 'Failed to add to cart');
-      }
+      } catch {}
     },
-    [pathname, addToCart, router, requiredModifierProductIds],
+    [pathname, addToCart],
   );
-
-  // Per-card config gate shared by the FAB below (mirrors handleAddToCart).
-  const needsConfigFor = (p: ProductCardItem): boolean => {
-    const pType = String((p as any).productType || 'simple').toLowerCase();
-    if (pType !== 'simple') return true;
-    const numericPid = typeof p.id === 'number' ? p.id : Number(String(p.id).split('-').pop() || '');
-    return Number.isFinite(numericPid) && (
-      requiredModifierProductIds?.has(numericPid) || requiredModifierProductIds?.has(String((p as any).id)) || false
-    );
-  };
 
   const formatPrice = (value: number | null) => {
     if (value == null) return null;
@@ -263,7 +233,6 @@ export default function MerchantProductGrid({ products, categories, requiredModi
         onClose={() => setIsSearchOpen(false)}
         products={products}
         categories={(categories || []).map((c) => ({ id: c.id, name: c.name, slug: c.slug }))}
-        requiredModifierProductIds={requiredModifierProductIds}
       />
       <div className="mb-4 px-2.5">
         <SearchField placeholder="Search menu" value={""} onChange={() => {}} readOnly onClick={() => setIsSearchOpen(true)} />
@@ -303,12 +272,11 @@ export default function MerchantProductGrid({ products, categories, requiredModi
                           )}
                           <button
                             type="button"
-                            aria-label={needsConfigFor(p) ? "View product" : "Add to cart"}
-                            title={needsConfigFor(p) ? "View product" : "Add to cart"}
+                            aria-label="Add to cart"
                             onClick={(e) => { e.preventDefault(); handleAddToCart(p); }}
                             className="absolute bottom-2 right-2 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-gray-50 transition-colors"
                           >
-                            <i className={`fas ${needsConfigFor(p) ? "fa-eye" : "fa-plus"} text-[12px]`} style={{ color: "#333" }} />
+                            <i className="fas fa-plus text-[12px]" style={{ color: "#333" }} />
                           </button>
                         </div>
                         <div className="p-4">
@@ -324,9 +292,9 @@ export default function MerchantProductGrid({ products, categories, requiredModi
                                 )}
                               </>
                             ) : p.productType === "variable" ? (
-                              <span className="text-sm font-medium text-[#239459]">Show Variations</span>
+                              <span className="text-sm font-medium text-[#eba236]">Show Variations</span>
                             ) : p.productType === "grouped" ? (
-                              <span className="text-sm font-medium text-[#239459]">Show Grouped Items</span>
+                              <span className="text-sm font-medium text-[#eba236]">Show Grouped Items</span>
                             ) : null}
                           </div>
                           {p.shortDescription && (

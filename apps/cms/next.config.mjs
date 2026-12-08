@@ -24,9 +24,9 @@ const nextConfig = {
     'localhost',
     'localhost:3001',
     'localhost:8081',
-    'api-dev.kuyacares.com',
-    'cms-dev.kuyacares.com',
-    'dev.kuyacares.com',
+    'api-dev.tap2goph.com',
+    'cms-dev.tap2goph.com',
+    'dev.tap2goph.com',
   ],
   // Redirect root path to admin
   async redirects() {
@@ -45,7 +45,7 @@ const nextConfig = {
         source: '/api/(.*)',
         headers: [
           { key: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,DELETE,PATCH,OPTIONS' },
-          { key: 'Access-Control-Allow-Headers', value: 'Content-Type,Authorization,Idempotency-Key,X-Requested-With' },
+          { key: 'Access-Control-Allow-Headers', value: 'Content-Type,Authorization,X-Requested-With' },
           { key: 'Access-Control-Allow-Credentials', value: 'true' },
         ],
       },

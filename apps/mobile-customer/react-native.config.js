@@ -14,7 +14,7 @@ module.exports = {
     android: {
       sourceDir: './android',
       appName: 'app',
-      packageName: 'com.kuyacares.mobile',
+      packageName: 'com.tap2go.mobile',
     },
   },
   dependencies: {

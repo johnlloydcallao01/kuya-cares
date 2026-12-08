@@ -85,34 +85,18 @@ export async function GET(request: NextRequest) {
     const now = new Date()
     const periodStart = days === 0 ? null : new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
 
-    const [vendorsRes, merchantsRes, ordersRes, transactionsRes, reviewsRes, adjustmentsRes] = await Promise.all([
+    const [vendorsRes, merchantsRes, ordersRes, transactionsRes, reviewsRes] = await Promise.all([
       payload.find({ collection: 'vendors', limit: 2000, depth: 1, overrideAccess: true, pagination: false } as any),
       payload.find({ collection: 'merchants', limit: 2000, depth: 1, overrideAccess: true, pagination: false } as any),
       payload.find({ collection: 'orders', limit: 5000, sort: '-createdAt', depth: 1, overrideAccess: true, pagination: false } as any),
       payload.find({ collection: 'transactions', limit: 5000, depth: 1, overrideAccess: true, pagination: false } as any),
       payload.find({ collection: 'reviews', limit: 0, depth: 0, overrideAccess: true, pagination: false } as any).catch(() => ({ docs: [] } as any)),
-      payload.find({
-        collection: 'vendor-commission-entries',
-        where: periodStart
-          ? { and: [
-              { entry_type: { equals: 'adjustment' } },
-              { effective_at: { greater_than_equal: periodStart.toISOString() } },
-              { effective_at: { less_than_equal: now.toISOString() } },
-            ] }
-          : { entry_type: { equals: 'adjustment' } },
-        limit: 0,
-        sort: '-effective_at',
-        depth: 1,
-        overrideAccess: true,
-        pagination: false,
-      } as any),
     ])
 
     const vendorsDocs = (vendorsRes.docs as unknown as Record<string, any>[]) || []
     const merchantsDocs = (merchantsRes.docs as unknown as Record<string, any>[]) || []
     const ordersDocs = (ordersRes.docs as unknown as Record<string, any>[]) || []
     const transactionsDocs = (transactionsRes.docs as unknown as Record<string, any>[]) || []
-    const adjustmentDocs = (adjustmentsRes.docs as unknown as Record<string, any>[]) || []
 
     const merchantMap = new Map<string, Record<string, any>>()
     merchantsDocs.forEach((m: any) => merchantMap.set(String(m.id), m as Record<string, any>))
@@ -146,11 +130,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Period-filtered transactions (paid only for payouts) + isInPeriod on paid_at
-    const paidTxPeriod = transactionsDocs.filter((t) => ['paid', 'partially_refunded'].includes(String(t.status)) && isInPeriod(t as Record<string, any>, 'paid_at'))
-    const refundedTxPeriod = transactionsDocs.filter((t) => ['partially_refunded', 'refunded'].includes(String(t.status)) && isInPeriod(t as Record<string, any>, 'createdAt'))
+    const paidTxPeriod = transactionsDocs.filter((t) => String(t.status) === 'paid' && isInPeriod(t as Record<string, any>, 'paid_at'))
+    const refundedTxPeriod = transactionsDocs.filter((t) => String(t.status) === 'refunded' && isInPeriod(t as Record<string, any>, 'createdAt'))
 
     // Build vendor payout aggregation (verified revenue per vendor, like reports)
-    const vendorAgg = new Map<string, { businessName: string; legalName: string; businessType: string; verificationStatus: string; isActive: boolean; logo: { id: number; url: string | null } | null; totalMerchants: number; averageRating: number; orders: number; gross: number; platformFees: number; deliveryFees: number; commissionFees: number; commissionTransactionFees: number; manualAdjustments: number; net: number; refunded: number }>()
+    const vendorAgg = new Map<string, { businessName: string; legalName: string; businessType: string; verificationStatus: string; isActive: boolean; logo: { id: number; url: string | null } | null; totalMerchants: number; averageRating: number; orders: number; gross: number; platformFees: number; deliveryFees: number; net: number; refunded: number }>()
     // Pre-init with filtered vendors so zero-payout vendors still appear
     const vendorsForAgg = filteredVendorIds ? vendorsDocs.filter((v: any) => filteredVendorIds!.has(String(v.id))) : vendorsDocs
     for (const v of vendorsForAgg as any[]) {
@@ -164,7 +148,7 @@ export async function GET(request: NextRequest) {
         logo: sanitizeMediaRef(v.logo),
         totalMerchants: getNum(v.totalMerchants),
         averageRating: getNum(v.averageRating),
-        orders: 0, gross: 0, platformFees: 0, deliveryFees: 0, commissionFees: 0, commissionTransactionFees: 0, manualAdjustments: 0, net: 0, refunded: 0,
+        orders: 0, gross: 0, platformFees: 0, deliveryFees: 0, net: 0, refunded: 0,
       })
     }
 
@@ -187,25 +171,17 @@ export async function GET(request: NextRequest) {
       const amt = getNum(t.amount)
       const platformFee = getNum((order as any).platform_fee)
       const deliveryFee = getNum((order as any).delivery_fee)
-      const deliveryDeduction = (order as any).seller_shipping_snapshot ? 0 : deliveryFee
-      const rawSnapshotNet = (order as any).commission_vendor_net
-      const hasCommissionSnapshot = rawSnapshotNet !== null && rawSnapshotNet !== undefined && rawSnapshotNet !== ''
-      const net = hasCommissionSnapshot
-        ? Math.max(0, getNum(rawSnapshotNet))
-        : Math.max(0, amt - platformFee - deliveryDeduction - getNum((order as any).priority_fee))
       agg.orders += 1
       agg.gross += amt
       agg.platformFees += platformFee
       agg.deliveryFees += deliveryFee
-      agg.commissionFees += getNum((order as any).commission_amount)
-      agg.commissionTransactionFees += getNum((order as any).commission_transaction_fee)
-      agg.net += net
+      agg.net += Math.max(0, amt - platformFee - deliveryFee)
       // daily
       const d = new Date(String(t.paid_at ?? t.createdAt ?? '')).toISOString().split('T')[0]
       if (d) {
         const e = dailyMap.get(d) || { date: d, gross: 0, net: 0, orders: 0 }
         e.gross += amt
-        e.net += net
+        e.net += Math.max(0, amt - platformFee - deliveryFee)
         e.orders += 1
         dailyMap.set(d, e)
       }
@@ -225,25 +201,7 @@ export async function GET(request: NextRequest) {
       if (!vendorId || (filteredVendorIds && !filteredVendorIds.has(vendorId))) continue
       const agg = vendorAgg.get(vendorId)
       if (!agg) continue
-      agg.refunded += getNum((t as any).refunded_amount, getNum(t.amount))
-    }
-    for (const entry of adjustmentDocs) {
-      if (!isInPeriod(entry, 'effective_at')) continue
-      const vendorId = resolveId(entry.vendor)
-      if (!vendorId || (filteredVendorIds && !filteredVendorIds.has(vendorId))) continue
-      const agg = vendorAgg.get(vendorId)
-      if (!agg) continue
-      const vendorBalanceDelta = getNum(entry.commission_vendor_net)
-      agg.commissionFees += getNum(entry.commission_amount)
-      agg.commissionTransactionFees += getNum(entry.commission_transaction_fee)
-      agg.manualAdjustments += vendorBalanceDelta
-      agg.net += vendorBalanceDelta
-      const date = new Date(String(entry.effective_at ?? '')).toISOString().split('T')[0]
-      if (date) {
-        const row = dailyMap.get(date) || { date, gross: 0, net: 0, orders: 0 }
-        row.net += vendorBalanceDelta
-        dailyMap.set(date, row)
-      }
+      agg.refunded += getNum(t.amount)
     }
 
     // Enrich totalMerchants live count
@@ -273,9 +231,6 @@ export async function GET(request: NextRequest) {
       gross: v.gross,
       platformFees: v.platformFees,
       deliveryFees: v.deliveryFees,
-      commissionFees: v.commissionFees,
-      commissionTransactionFees: v.commissionTransactionFees,
-      manualAdjustments: v.manualAdjustments,
       net: v.net,
       refunded: v.refunded,
       avgOrder: v.orders ? v.gross / v.orders : 0,
@@ -290,9 +245,6 @@ export async function GET(request: NextRequest) {
     const totalNet = rows.reduce((s, r) => s + r.net, 0)
     const totalPlatformFees = rows.reduce((s, r) => s + r.platformFees, 0)
     const totalDeliveryFees = rows.reduce((s, r) => s + r.deliveryFees, 0)
-    const totalCommissionFees = rows.reduce((s, r) => s + r.commissionFees, 0)
-    const totalCommissionTransactionFees = rows.reduce((s, r) => s + r.commissionTransactionFees, 0)
-    const totalManualAdjustments = rows.reduce((s, r) => s + r.manualAdjustments, 0)
     const totalRefunded = rows.reduce((s, r) => s + r.refunded, 0)
     const totalOrders = rows.reduce((s, r) => s + r.orders, 0)
     const totalVendors = rows.length
@@ -322,9 +274,6 @@ export async function GET(request: NextRequest) {
         totalNet,
         totalPlatformFees,
         totalDeliveryFees,
-        totalCommissionFees,
-        totalCommissionTransactionFees,
-        totalManualAdjustments,
         totalRefunded,
         totalOrders,
         totalVendors,

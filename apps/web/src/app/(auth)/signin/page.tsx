@@ -24,7 +24,7 @@ function SignInContent() {
   const router = useRouter();
   const { login, isLoading, error, clearError } = useLogin();
 
-  // ðŸš€ ALL HOOKS MUST BE CALLED BEFORE ANY EARLY RETURNS
+  // 🚀 ALL HOOKS MUST BE CALLED BEFORE ANY EARLY RETURNS
   const [isSignUp] = useState(false); // Always false for signin page
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -59,7 +59,7 @@ function SignInContent() {
 
   // Professional error handling - no popup alerts
   const showError = (message: string) => {
-    console.error('âŒ LOGIN ERROR:', message);
+    console.error('❌ LOGIN ERROR:', message);
     // Set error state instead of showing alert
     setErrors({ general: message });
   };
@@ -100,12 +100,12 @@ function SignInContent() {
         sessionStorage.setItem('auth:redirectAfterLogin', redirectTo);
       }
 
-      console.log('ðŸ”„ REDIRECT STORED:', redirectTo);
+      console.log('🔄 REDIRECT STORED:', redirectTo);
 
       // Don't manually redirect - let the authentication system handle it
       // The PublicRoute component will automatically redirect authenticated users
     } catch (error) {
-      console.error('âŒ LOGIN ERROR:', error);
+      console.error('❌ LOGIN ERROR:', error);
       // Error is already handled by useLogin hook and displayed in UI
     }
   };
@@ -130,7 +130,7 @@ function SignInContent() {
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium">
-                ðŸš§ Debug Mode Active: Forms are pre-filled with test data
+                🚧 Debug Mode Active: Forms are pre-filled with test data
               </p>
               <p className="text-xs mt-1">
                 Set NEXT_PUBLIC_DEBUG_FORMS=false in .env.local to disable
@@ -168,14 +168,14 @@ function SignInContent() {
               <div className="mb-8">
                 <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-4">
                   <Image
-                    src="/kuya-cares.png"
-                    alt="Kuya Cares Logo"
+                    src="/logo.png"
+                    alt="Calsiter Inc Logo"
                     width={64}
                     height={64}
                     style={{ objectFit: 'contain' }}
                   />
                 </div>
-                <h1 className="text-3xl font-bold mb-2">Kuya Cares</h1>
+                <h1 className="text-3xl font-bold mb-2">Tap2Go</h1>
                 <p className="text-blue-100">Food Delivery from Laguna</p>
               </div>
 
@@ -196,7 +196,7 @@ function SignInContent() {
                     <i className="fa fa-certificate text-sm"></i>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-1">Trusted Merchants</h3>
+                    <h3 className="font-semibold mb-1">Trusted Restaurants</h3>
                     <p className="text-blue-100 text-sm">Curated local favorites from verified partners</p>
                   </div>
                 </div>
@@ -247,8 +247,8 @@ function SignInContent() {
                 {/* Desktop Header */}
                 <div className="hidden lg:block text-center mb-8">
                   <Image
-                    src="/kuya-cares.png"
-                    alt="Kuya Cares Logo"
+                    src="/logo.png"
+                    alt="Tap2Go Logo"
                     width={64}
                     height={64}
                     className="mx-auto mb-3"
@@ -260,16 +260,13 @@ function SignInContent() {
                   <p className="text-gray-600">
                     One Tap, Brings Yum
                   </p>
-                  <p className="mt-2 text-xs font-medium text-gray-500">
-                    Members only — admins may supervise members from this app.
-                  </p>
                 </div>
 
               {/* Mobile Form Header */}
               <div className="lg:hidden text-center mb-6">
                 <Image
-                  src="/kuya-cares.png"
-                  alt="Kuya Cares Logo"
+                  src="/logo.png"
+                  alt="Tap2Go Logo"
                   width={64}
                   height={64}
                   className="mx-auto mb-3"
@@ -280,9 +277,6 @@ function SignInContent() {
                 </h2>
                 <p className="text-gray-600 text-sm">
                   One Tap, Brings Yum
-                </p>
-                <p className="mt-1 text-xs font-medium text-gray-500">
-                  Members only.
                 </p>
               </div>
 
@@ -358,7 +352,7 @@ function SignInContent() {
                   )}
                   {!isSignUp && (
                     <div className="text-right">
-                      <a href="#" onClick={(e) => { e.preventDefault(); router.push('/signin/forgot-password'); }} className="text-sm text-[#239459] hover:underline font-medium">
+                      <a href="#" onClick={(e) => { e.preventDefault(); router.push('/signin/forgot-password'); }} className="text-sm text-[#eba336] hover:underline font-medium">
                         Forgot your password?
                       </a>
                     </div>
@@ -366,7 +360,7 @@ function SignInContent() {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full bg-[#239459] text-white py-4 px-6 rounded-xl font-semibold transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.02]"
+                    className="w-full bg-[#eba336] text-white py-4 px-6 rounded-xl font-semibold transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.02]"
                   >
                     {isLoading ? (
                       <div className="flex items-center justify-center">
@@ -396,7 +390,7 @@ function SignInContent() {
                   </p>
                   <button
                     onClick={navigateToRegister}
-                    className="mt-2 text-[#239459] font-semibold hover:text-[#d68e2d] transition-colors duration-200"
+                    className="mt-2 text-[#eba336] font-semibold hover:text-[#d68e2d] transition-colors duration-200"
                   >
                     Create New Account
                   </button>

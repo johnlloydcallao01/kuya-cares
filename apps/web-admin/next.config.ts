@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'cms.kuyacares.com',
+        hostname: 'cms.tap2goph.com',
       },
       {
         protocol: 'http',
@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/api/cms/:path*',
-        destination: 'https://cms.kuyacares.com/api/:path*',
+        destination: 'https://cms.tap2goph.com/api/:path*',
       },
     ];
   },

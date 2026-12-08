@@ -9,14 +9,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { authenticateVendorOrMember } from '@/utils/mediaLibrary'
+import { authenticateVendor } from '@/utils/mediaLibrary'
 import { getStoreHoursStatus, validateStoreHoursFields } from '@/utils/storeHours'
-import {
-  emptySellerShippingSettings,
-  loadSellerShippingSettings,
-  parseSellerShippingSettings,
-  replaceSellerShippingZones,
-} from '@/services/SellerShippingService'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,10 +73,7 @@ function sanitizeMedia(mediaObj: unknown): Record<string, any> | null {
   }
 }
 
-function sanitizeMerchant(
-  m: Record<string, any>,
-  sellerShippingSettings = emptySellerShippingSettings(),
-): Record<string, any> {
+function sanitizeMerchant(m: Record<string, any>): Record<string, any> {
   const contactInfo = m.contactInfo && typeof m.contactInfo === 'object' ? m.contactInfo : {}
   const delSettings = m.deliverySettings && typeof m.deliverySettings === 'object' ? m.deliverySettings : {}
   const media = m.media && typeof m.media === 'object' ? m.media : {}
@@ -138,11 +129,6 @@ function sanitizeMerchant(
     nextAvailableSlot: m.next_available_slot ?? null,
     service_area: m.service_area ?? null,
     serviceArea: m.service_area ?? null,
-    sellerShippingSettings,
-    sellerPickupSettings: {
-      enabled: m.seller_pickup_enabled === true,
-      instructions: m.seller_pickup_instructions ?? null,
-    },
     priority_zones: m.priority_zones ?? null,
     restricted_areas: m.restricted_areas ?? null,
     delivery_zones: m.delivery_zones ?? null,
@@ -190,12 +176,12 @@ async function verifyVendorOutletOwnership(payload: any, userId: number | string
   const vendorRes = await payload.find({
     collection: 'vendors',
     where: { user: { equals: userId } },
-    limit: 1000,
+    limit: 1,
     depth: 0,
     overrideAccess: true,
   })
-  const vendors = vendorRes.docs as Record<string, any>[]
-  if (vendors.length === 0) return { vendor: null, merchant: null, error: 'Vendor profile not found', status: 404 }
+  const vendor = vendorRes.docs[0]
+  if (!vendor) return { vendor: null, merchant: null, error: 'Vendor profile not found', status: 404 }
 
   const merchant = await payload.findByID({
     collection: 'merchants',
@@ -203,12 +189,11 @@ async function verifyVendorOutletOwnership(payload: any, userId: number | string
     depth: 2,
     overrideAccess: true,
   })
-  if (!merchant) return { vendor: vendors[0], merchant: null, error: 'Outlet not found', status: 404 }
+  if (!merchant) return { vendor, merchant: null, error: 'Outlet not found', status: 404 }
 
   const merchantVendorId = typeof merchant.vendor === 'object' ? merchant.vendor.id : merchant.vendor
-  const vendor = vendors.find((item) => String(item.id) === String(merchantVendorId)) ?? null
-  if (!vendor) {
-    return { vendor: vendors[0], merchant: null, error: 'Forbidden: outlet does not belong to vendor', status: 403 }
+  if (String(merchantVendorId) !== String(vendor.id)) {
+    return { vendor, merchant: null, error: 'Forbidden: outlet does not belong to vendor', status: 403 }
   }
 
   return { vendor, merchant, error: null, status: 200 }
@@ -218,20 +203,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { merchant, error, status } = await verifyVendorOutletOwnership(payload, authUser.id, id)
     if (error || !merchant) return NextResponse.json({ error }, { status })
 
-    const shippingSettings = await loadSellerShippingSettings(
-      payload,
-      merchant as unknown as Record<string, unknown>,
-    )
-    const sanitized = sanitizeMerchant(
-      merchant as Record<string, any>,
-      shippingSettings,
-    )
+    const sanitized = sanitizeMerchant(merchant as Record<string, any>)
     return NextResponse.json({ outlet: sanitized, doc: sanitized })
   } catch (err: any) {
     console.error('[vendor/outlets/[id]] GET error:', err)
@@ -245,7 +223,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const { id } = await params
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     // normalize id to number when possible (merchants uses numeric ids)
@@ -263,21 +241,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       body = await request.json()
     } catch {
       return badRequest('Invalid JSON body')
-    }
-    // Membership gate (membership.md §5): early 402 when enabling (going-online). Going-offline always allowed.
-    try {
-      const enabling = body?.isActive === true || body?.isAcceptingOrders === true || body?.operationalStatus === 'open'
-      if (enabling) {
-        const { requireActiveMembership } = await import('@/utils/membershipGuard')
-        const mVendor = (merchant as Record<string, any>)?.vendor
-        const vendorId = mVendor == null ? null : typeof mVendor === 'object' ? String((mVendor as any).id) : String(mVendor)
-        if (vendorId) await requireActiveMembership(payload, vendorId, { fn: 'vendor/outlets/[id] PATCH' })
-      }
-    } catch (e: any) {
-      if (e?.status === 402 || e?.statusCode === 402 || e?.code === 'MEMBERSHIP_REQUIRED') {
-        const d = (typeof e?.toJSON === 'function' ? e.toJSON() : (e?.data ?? {})) as Record<string, any>
-        return NextResponse.json({ error: 'Active membership required to sell', code: d.code ?? 'MEMBERSHIP_REQUIRED', vendorId: d.vendorId, subscriptionStatus: d.subscriptionStatus ?? 'none', requiredPlan: d.requiredPlan ?? 'Basic', status: 402 }, { status: 402 })
-      }
     }
     try { Object.assign(body, validateStoreHoursFields(body)) } catch (error) { return badRequest(error instanceof Error ? error.message : 'Invalid store hours') }
 
@@ -348,38 +311,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if (d.deliveryFee !== undefined) patch.delivery_fee_base = toNum(d.deliveryFee, 0)
       if (d.deliveryFeePerKm !== undefined) patch.delivery_fee_per_km = toNum(d.deliveryFeePerKm, 0)
       if (d.freeDeliveryThreshold !== undefined) patch.free_delivery_threshold = toNum(d.freeDeliveryThreshold, 0)
-    }
-
-    let submittedShippingSettings:
-      | ReturnType<typeof parseSellerShippingSettings>
-      | undefined
-    if (body.sellerShippingSettings !== undefined) {
-      try {
-        submittedShippingSettings =
-          body.sellerShippingSettings === null
-            ? emptySellerShippingSettings()
-            : parseSellerShippingSettings(body.sellerShippingSettings)
-      } catch (error) {
-        return badRequest(
-          error instanceof Error ? error.message : 'Invalid seller shipping settings',
-        )
-      }
-      if (
-        merchant.seller_pickup_enabled !== submittedShippingSettings.pickup.enabled
-      ) {
-        patch.seller_pickup_enabled = submittedShippingSettings.pickup.enabled
-      }
-      const currentPickupInstructions =
-        typeof merchant.seller_pickup_instructions === 'string'
-          ? merchant.seller_pickup_instructions
-          : null
-      if (
-        currentPickupInstructions !==
-        submittedShippingSettings.pickup.instructions
-      ) {
-        patch.seller_pickup_instructions =
-          submittedShippingSettings.pickup.instructions
-      }
     }
 
     if (body.operatingHours !== undefined) {
@@ -717,42 +648,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
     }
 
-    if (Object.keys(patch).length === 0 && !submittedShippingSettings) {
-      return NextResponse.json({ error: 'Nothing to update — no valid fields provided' }, { status: 400 })
-    }
+    if (Object.keys(patch).length === 0) return NextResponse.json({ error: 'Nothing to update — no valid fields provided' }, { status: 400 })
 
     console.log(`[vendor/outlets/[id]] PATCH:${requestId} patch`, JSON.stringify(patch).slice(0, 3000))
 
     let updated: Record<string, unknown>
-    if (Object.keys(patch).length === 0) {
-      updated = merchant as unknown as Record<string, unknown>
-    } else {
-      try {
-        updated = (await payload.update({ collection: 'merchants', id: merchant.id as number, data: patch as never, overrideAccess: true, depth: 0 })) as unknown as Record<string, unknown>
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e)
-        const lower = msg.toLowerCase()
-        console.error(`[vendor/outlets/[id]] PATCH:${requestId} payload.update failed`, msg, (e as { data?: unknown })?.data)
-        if (lower.includes('unique') || lower.includes('duplicate') || lower.includes('already exists')) {
-          return NextResponse.json({ error: 'Outlet code already exists — must be unique' }, { status: 409 })
-        }
-        return NextResponse.json({ error: msg }, { status: 400 })
+    try {
+      updated = (await payload.update({ collection: 'merchants', id: merchant.id as number, data: patch as never, overrideAccess: true, depth: 0 })) as unknown as Record<string, unknown>
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e)
+      const lower = msg.toLowerCase()
+      console.error(`[vendor/outlets/[id]] PATCH:${requestId} payload.update failed`, msg, (e as { data?: unknown })?.data)
+      if (lower.includes('unique') || lower.includes('duplicate') || lower.includes('already exists')) {
+        return NextResponse.json({ error: 'Outlet code already exists — must be unique' }, { status: 409 })
       }
-    }
-
-    if (submittedShippingSettings) {
-      await replaceSellerShippingZones(payload, merchant.id, submittedShippingSettings)
+      return NextResponse.json({ error: msg }, { status: 400 })
     }
 
     const populated = await payload.findByID({ collection: 'merchants', id: updated.id as number, depth: 2, overrideAccess: true })
-    const persistedShippingSettings = await loadSellerShippingSettings(
-      payload,
-      populated as unknown as Record<string, unknown>,
-    )
-    const sanitized = sanitizeMerchant(
-      populated as Record<string, any>,
-      persistedShippingSettings,
-    )
+    const sanitized = sanitizeMerchant(populated as Record<string, any>)
 
     // Enterprise verification — mirror web-admin vendors pattern: verify every patched key
     // to prevent "fake success" where payload.update returns 200 but DB still holds stale values
@@ -778,17 +692,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
     // deliverySettings denormalized columns — verify via sanitized.deliverySettings which merges group + top-level
     if (patch.delivery_radius_meters !== undefined && sanitized.deliverySettings.deliveryRadiusMeters !== patch.delivery_radius_meters) mismatches.push({ field: 'deliverySettings.deliveryRadiusMeters', expected: patch.delivery_radius_meters, actual: sanitized.deliverySettings.deliveryRadiusMeters })
-    if (
-      submittedShippingSettings &&
-      JSON.stringify(sanitized.sellerShippingSettings) !==
-        JSON.stringify(submittedShippingSettings)
-    ) {
-      mismatches.push({
-        field: 'sellerShippingSettings',
-        expected: submittedShippingSettings,
-        actual: sanitized.sellerShippingSettings,
-      })
-    }
     if (patch.delivery_fee_per_km !== undefined && sanitized.deliverySettings.deliveryFeePerKm !== patch.delivery_fee_per_km) mismatches.push({ field: 'deliverySettings.deliveryFeePerKm', expected: patch.delivery_fee_per_km, actual: sanitized.deliverySettings.deliveryFeePerKm })
     if (patch.timezone !== undefined && sanitized.timezone !== patch.timezone) mismatches.push({ field: 'timezone', expected: patch.timezone, actual: sanitized.timezone })
     if (patch.is_currently_delivering !== undefined && sanitized.is_currently_delivering !== patch.is_currently_delivering) mismatches.push({ field: 'is_currently_delivering', expected: patch.is_currently_delivering, actual: sanitized.is_currently_delivering })
@@ -830,7 +733,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const numericId = Number(id)
     const merchantIdForLookup: string | number = Number.isFinite(numericId) ? numericId : id
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { merchant, error, status } = await verifyVendorOutletOwnership(payload, authUser.id, merchantIdForLookup)

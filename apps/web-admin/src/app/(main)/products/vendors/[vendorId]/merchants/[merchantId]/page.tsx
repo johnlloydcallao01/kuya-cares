@@ -11,7 +11,7 @@ import { Package, ArrowLeft, Search, X, Plus, RefreshCw, AlertCircle, Eye, Penci
 type MerchantProduct = {
   merchantProductId: number
   merchantId: number
-  product: { id: number; name: string; slug: string; sku: string | null; productType: string; approvalStatus: string; basePrice: number | null; primaryImage: { id: number; url: string | null } | null } | null
+  product: { id: number; name: string; slug: string; sku: string | null; productType: string; basePrice: number | null; primaryImage: { id: number; url: string | null } | null } | null
   price_override: number | null
   stock_quantity: number | null
   is_active: boolean
@@ -28,7 +28,7 @@ function MerchantProductsListPageContent(){
   const params=useParams()
   const router=useRouter()
   const queryClient=useQueryClient()
-  const vendorId=(params.vendorId as string | undefined) || ''
+  const vendorId=params.vendorId as string
   const merchantId=params.merchantId as string
   const [merchant,setMerchant]=useState<any>(null)
   const [vendor,setVendor]=useState<any>(null)
@@ -46,7 +46,7 @@ function MerchantProductsListPageContent(){
     try{
       const [merchantRes, mpRes] = await Promise.all([
         fetch(`/api/merchants/${merchantId}`,{cache:'no-store'}).then(r=>r.json()),
-        fetch(`/api/merchant-products?view=merchant&merchant=${merchantId}&limit=100`,{cache:'no-store'}).then(r=>r.json()),
+        fetch(`/api/merchant-products?merchant=${merchantId}&limit=100`,{cache:'no-store'}).then(r=>r.json()),
       ])
       const mDoc = merchantRes.doc || merchantRes
       setMerchant(mDoc)
@@ -57,17 +57,39 @@ function MerchantProductsListPageContent(){
         if(vRes?.doc) setVendor(vRes.doc)
         else setVendor({ id: Number(vId), businessName: mDoc.vendor?.businessName || `Vendor #${vId}` })
       }
+      // merchant-products BFF returns vendors grouped, but when filtered by merchant, it will still be grouped; extract products for this merchant
       let mps: MerchantProduct[] = []
-      if(Array.isArray(mpRes.docs)){
-        mps = mpRes.docs.map((row:any)=>({
-          merchantProductId: Number(row.merchantProductId ?? row.id),
-          merchantId: Number(row.merchant?.id ?? merchantId),
-          product: row.product || null,
-          price_override: row.priceOverride != null ? Number(row.priceOverride) : null,
-          stock_quantity: row.stockQuantity != null ? Number(row.stockQuantity) : null,
-          is_active: row.isActive === true,
-          is_available: row.isAvailable === true,
+      if(mpRes.vendors){
+        const vGroup = (mpRes.vendors as any[]).find((v:any)=> String(v.vendor.id)===String(vId))
+        const mGroup = vGroup?.merchants?.find((m:any)=> String(m.merchant.id)===String(merchantId))
+        mps = (mGroup?.products || []) as MerchantProduct[]
+        // fallback: if no grouping, try flat
+        if(mps.length===0 && mpRes.vendors.length){
+          // collect all products for this merchant across all vendors (should be just one)
+          for(const v of mpRes.vendors as any[]){
+            for(const m of v.merchants as any[]){
+              if(String(m.merchant.id)===String(merchantId)){
+                mps = m.products as MerchantProduct[]
+              }
+            }
+          }
+        }
+      } else if(mpRes.docs){
+        mps = (mpRes.docs as any[]).map((mp:any)=>({
+          merchantProductId: Number(mp.id),
+          merchantId: Number(merchantId),
+          product: mp.product_id ? { id: Number(mp.product_id), name: String(mp.product_id), slug: '', sku: null, productType: 'simple', basePrice: null, primaryImage: null } : null,
+          price_override: mp.price_override != null ? Number(mp.price_override) : null,
+          stock_quantity: mp.stock_quantity != null ? Number(mp.stock_quantity) : null,
+          is_active: !!mp.is_active,
+          is_available: !!mp.is_available,
         }))
+      } else if(Array.isArray(mpRes)){
+        mps = mpRes as MerchantProduct[]
+      }
+      // Also try direct merchant-products docs if BFF returns flat
+      if(mps.length===0 && mpRes.merchantProducts){
+        mps = mpRes.merchantProducts as MerchantProduct[]
       }
       setProducts(mps)
     }catch(e:any){ setError(e.message||'Failed') } finally{ setLoading(false) }
@@ -76,6 +98,8 @@ function MerchantProductsListPageContent(){
   useEffect(()=>{void load()},[load])
   useEffect(()=>{ setPage(1) },[q])
 
+  // Also fetch merchant products via direct BFF that we know works: try fetching merchant-products with merchant filter via BFF that returns vendors grouped
+  // Our BFF handles merchant filter, so the above should work. If still empty, try fetching via direct merchant-products collection via BFF's flat handling
   const filtered = products.filter(p=>{
     if(!q) return true
     const hay = `${p.product?.name||''} ${p.product?.slug||''} ${p.product?.sku||''}`.toLowerCase()
@@ -102,7 +126,7 @@ function MerchantProductsListPageContent(){
 
   const handleBack = () => {
     if(typeof window!=='undefined' && window.history.length>1) router.back()
-    else router.push(vendorId ? `/products/vendors/${vendorId}` : '/products?view=merchant')
+    else router.push(`/products/vendors/${vendorId}`)
   }
 
   if(loading){
@@ -115,7 +139,7 @@ function MerchantProductsListPageContent(){
         <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-[#171717] rounded-xl border border-gray-200 dark:border-[#262626]">
           <div className="h-14 w-14 bg-red-50 dark:bg-red-900/20 rounded-full flex items-center justify-center mb-4"><AlertCircle className="h-7 w-7 text-red-500" /></div>
           <h3 className="font-semibold text-gray-900 dark:text-white">Failed to load products</h3><p className="text-sm text-gray-500 mt-1">{error}</p>
-          <button onClick={()=>void load()} className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#239459] text-white rounded-lg text-sm font-medium"><RefreshCw className="w-4 h-4" /> Retry</button>
+          <button onClick={()=>void load()} className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#eba236] text-white rounded-lg text-sm font-medium"><RefreshCw className="w-4 h-4" /> Retry</button>
         </div>
       </div>
     )
@@ -124,12 +148,12 @@ function MerchantProductsListPageContent(){
   return (
     <div className="space-y-6 py-5 px-2.5">
       <button onClick={handleBack} className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-[#a1a1aa] hover:text-gray-900 dark:hover:text-white">
-      <ArrowLeft className="w-4 h-4" /> {vendorId ? 'Back to outlets' : 'Back to merchants'}
+        <ArrowLeft className="w-4 h-4" /> Back to outlets
       </button>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#239459] to-[#215035] text-white flex items-center justify-center font-bold overflow-hidden shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#eba236] to-[#c88a20] text-white flex items-center justify-center font-bold overflow-hidden shrink-0">
             {(merchant as any)?.media?.thumbnail?.url || (merchant as any)?.thumbnail?.url ? (
               <img src={(merchant as any).media?.thumbnail?.url || (merchant as any).thumbnail?.url} alt={merchant?.outletName || 'Outlet'} className="h-10 w-10 object-cover" />
             ) : vendor?.logo?.url ? (
@@ -140,11 +164,11 @@ function MerchantProductsListPageContent(){
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">{merchant?.outletName || `Outlet #${merchantId}`}</h1>
-            <p className="text-sm text-gray-500 dark:text-[#a1a1aa]">{merchant?.outletCode || ''} • {vendor?.businessName ? `Vendor: ${vendor.businessName}` : vendorId ? `Vendor #${vendorId}` : 'Vendor unavailable'} • {filtered.length} product{filtered.length!==1?'s':''}</p>
+            <p className="text-sm text-gray-500 dark:text-[#a1a1aa]">{merchant?.outletCode || ''} • {vendor?.businessName ? `Vendor: ${vendor.businessName}` : `Vendor #${vendorId}`} • {filtered.length} product{filtered.length!==1?'s':''}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/products/new" className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#239459] hover:bg-[#215035] text-white rounded-xl text-sm font-semibold shadow-sm transition">
+          <Link href="/products/new" className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#eba236] hover:bg-[#c88a20] text-white rounded-xl text-sm font-semibold shadow-sm transition">
             <Plus className="w-4 h-4" /> Assign Product
           </Link>
         </div>
@@ -153,7 +177,7 @@ function MerchantProductsListPageContent(){
       <div className="bg-white dark:bg-[#171717] rounded-xl border border-gray-200 dark:border-[#262626] p-3 shadow-sm">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search product, SKU, slug…" className="w-full pl-9 pr-9 py-2.5 text-sm bg-gray-50 dark:bg-[#0a0a0a] border border-gray-200 dark:border-[#262626] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#239459]/20 focus:border-[#239459] text-gray-900 dark:text-white placeholder:text-gray-400" />
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search product, SKU, slug…" className="w-full pl-9 pr-9 py-2.5 text-sm bg-gray-50 dark:bg-[#0a0a0a] border border-gray-200 dark:border-[#262626] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#eba236]/20 focus:border-[#eba236] text-gray-900 dark:text-white placeholder:text-gray-400" />
           {q && <button onClick={()=>setQ('')} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-[#262626]"><X className="w-4 h-4 text-gray-400" /></button>}
         </div>
       </div>
@@ -164,7 +188,7 @@ function MerchantProductsListPageContent(){
             <div className="h-16 w-16 bg-gray-100 dark:bg-[#262626] rounded-2xl flex items-center justify-center mb-4"><Package className="w-8 h-8 text-gray-400" /></div>
             <h3 className="font-semibold text-gray-900 dark:text-white">No products for this outlet</h3>
             <p className="text-sm text-gray-500 dark:text-[#a1a1aa] mt-1">Assign a product to this merchant to get started.</p>
-            <Link href="/products/new" className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#239459] text-white rounded-lg text-sm font-semibold"><Plus className="w-4 h-4" /> Assign Product</Link>
+            <Link href="/products/new" className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#eba236] text-white rounded-lg text-sm font-semibold"><Plus className="w-4 h-4" /> Assign Product</Link>
           </div>
         ) : (
           <>
@@ -190,7 +214,7 @@ function MerchantProductsListPageContent(){
                           </div>
                           <div className="min-w-0">
                             <div className="font-medium text-gray-900 dark:text-white truncate max-w-[160px]">{p.product?.name || '—'}</div>
-                            <div className="text-xs text-gray-500 dark:text-[#a1a1aa] truncate">/{p.product?.slug || '—'} · Approval: {p.product?.approvalStatus || 'pending'}</div>
+                            <div className="text-xs text-gray-500 dark:text-[#a1a1aa] truncate">/{p.product?.slug || '—'}</div>
                           </div>
                         </div>
                       </td>
@@ -220,7 +244,7 @@ function MerchantProductsListPageContent(){
                   <button disabled={loading || page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))} className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#0a0a0a] disabled:opacity-50 text-sm">Prev</button>
                   {Array.from({length:Math.min(5,totalPages)}).map((_,i)=>{
                     const n=Math.max(1,Math.min(totalPages-4,page-2))+i; if(n>totalPages) return null
-                    return <button key={n} onClick={()=>setPage(n)} className={`h-8 w-8 rounded-lg text-sm font-medium border ${n===page?'bg-[#239459] text-white border-[#239459]':'bg-white dark:bg-[#0a0a0a] border-gray-200 dark:border-[#262626] text-gray-700 dark:text-white'}`}>{n}</button>
+                    return <button key={n} onClick={()=>setPage(n)} className={`h-8 w-8 rounded-lg text-sm font-medium border ${n===page?'bg-[#eba236] text-white border-[#eba236]':'bg-white dark:bg-[#0a0a0a] border-gray-200 dark:border-[#262626] text-gray-700 dark:text-white'}`}>{n}</button>
                   })}
                   <button disabled={loading || page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))} className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#0a0a0a] disabled:opacity-50 text-sm">Next</button>
                 </div>

@@ -75,7 +75,7 @@ function createBaseCollections(overrides: CollectionMap = {}): CollectionMap {
     merchants: [
       {
         id: 300,
-        outletName: 'Kuya Cares Burgers',
+        outletName: 'Tap2Go Burgers',
         vendor: 700,
       },
     ],

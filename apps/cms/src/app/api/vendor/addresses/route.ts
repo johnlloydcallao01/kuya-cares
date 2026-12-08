@@ -20,7 +20,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { authenticateVendorOrMember } from '@/utils/mediaLibrary'
+import { authenticateVendor } from '@/utils/mediaLibrary'
 
 export const dynamic = 'force-dynamic'
 
@@ -77,7 +77,7 @@ function vendorUserIdFromVendorDoc(vendor: Record<string, any> | null | undefine
 export async function GET(request: NextRequest) {
   try {
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized: vendor authentication required' }, { status: 401 })
     }
@@ -115,17 +115,16 @@ export async function GET(request: NextRequest) {
       const vendorRes = await payload.find({
         collection: 'vendors',
         where: { user: { equals: authUser.id } },
-        limit: 1000,
+        limit: 1,
         depth: 0,
         overrideAccess: true,
       })
-      const ownVendors = vendorRes.docs as Record<string, any>[]
+      const ownVendor = vendorRes.docs[0] as Record<string, any> | undefined
       const merchantVendorId =
         typeof merchant.vendor === 'object' && merchant.vendor !== null
           ? (merchant.vendor as Record<string, unknown>).id
           : merchant.vendor
-      const ownVendor = ownVendors.find((vendor) => String(merchantVendorId) === String(vendor.id))
-      if (!ownVendor) {
+      if (!ownVendor || String(merchantVendorId) !== String(ownVendor.id)) {
         return NextResponse.json({ error: 'Forbidden: outlet does not belong to vendor' }, { status: 403 })
       }
 
@@ -175,14 +174,7 @@ export async function GET(request: NextRequest) {
           overrideAccess: true,
         })) as unknown as Record<string, any>
         // Vendor must belong to the logged-in user (no cross-vendor listing)
-        const ownVendorRes = await payload.find({
-          collection: 'vendors',
-          where: { user: { equals: authUser.id } },
-          limit: 1000,
-          depth: 0,
-          overrideAccess: true,
-        })
-        if (!ownVendorRes.docs.some((ownVendor) => String(ownVendor.id) === String(vendor.id))) {
+        if (String(vendorUserIdFromVendorDoc(vendor)) !== String(authUser.id)) {
           return NextResponse.json({ error: 'Forbidden: vendor does not belong to user' }, { status: 403 })
         }
         vendorId = Number(vendor.id)
@@ -196,7 +188,7 @@ export async function GET(request: NextRequest) {
       const vendorRes = await payload.find({
         collection: 'vendors',
         where: { user: { equals: authUser.id } },
-        limit: 1000,
+        limit: 1,
         depth: 1,
         overrideAccess: true,
       })

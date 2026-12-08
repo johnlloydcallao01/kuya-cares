@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import Image from 'next/image';
@@ -17,7 +17,7 @@ interface FacebookLoadingScreenProps {
  * - Smooth progress indicator
  * - Only shows on full page reloads, not SPA navigation
  * - Integrates with authentication flow
- * - Uses brand colors: #239459 (accent) and #215035 (primary)
+ * - Uses brand colors: #ab3b43 (accent) and #201a7c (primary)
  */
 export function FacebookLoadingScreen({ isVisible, progress = 0 }: FacebookLoadingScreenProps): React.ReactNode {
   if (!isVisible) return null;
@@ -34,8 +34,8 @@ export function FacebookLoadingScreen({ isVisible, progress = 0 }: FacebookLoadi
             <div className="facebook-logo">
               {/* @ts-ignore -- Next.js Image component type issue with React 19 */}
               <Image
-                src="/kuya-cares.png"
-                alt="Kuya Cares Logo"
+                src="/logo.png"
+                alt="Calsiter Inc Logo"
                 width={64}
                 height={64}
                 className="facebook-logo-image"
@@ -51,7 +51,7 @@ export function FacebookLoadingScreen({ isVisible, progress = 0 }: FacebookLoadi
 
           {/* Loading Text */}
           <div className="facebook-loading-text">
-            <h2>Kuya Cares</h2>
+            <h2>Tap2go</h2>
             <p>Loading your experience...</p>
           </div>
 

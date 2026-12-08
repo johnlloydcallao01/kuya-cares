@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -8,28 +8,9 @@ import ImageWrapper from '@/components/ui/ImageWrapper';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from 'react-hot-toast';
 import { CheckoutAddressSection } from '@/components/checkout/CheckoutAddressSection';
-import { AddressService, LocationBasedMerchantService } from '@encreasl/client-services';
-import { useAddressChange } from '@/hooks/useAddressChange';
-import { API_BASE_URL, getStoredToken } from '@/lib/auth';
-import { getPaymentOptions, type PaymentOption } from '@/app/actions/payments';
-import {
-  FALLBACK_PAYMENT_METHODS,
-  logosFor,
-} from '@/lib/payments/catalog';
-import {
-  PAYMONGO_MINIMUM_AMOUNT_PHP,
-  clearCheckoutIdempotencyKey,
-  clearPendingCheckoutSession,
-  createPendingTransaction,
-  findActiveCartLinkedOrder,
-  getCheckoutIdempotencyKey,
-  getCheckoutPaymentStatus,
-  getPendingCheckoutSession,
-  isPendingSessionFresh,
-  savePendingCheckoutSession,
-} from '@/lib/client-services/checkout-service';
 
 type PaymentMethod =
+  | 'card'
   | 'gcash'
   | 'grab_pay'
   | 'paymaya'
@@ -37,50 +18,6 @@ type PaymentMethod =
   | 'dob'
   | 'brankas'
   | 'qrph';
-
-type ShippingOptionQuote = {
-  id: string;
-  type: 'seller_delivery' | 'pickup';
-  name: string;
-  fee: number;
-  zoneId: string | null;
-  zoneName: string | null;
-  estimatedDeliveryMinMinutes: number | null;
-  estimatedDeliveryMaxMinutes: number | null;
-  pickupInstructions: string | null;
-  quoteToken: string;
-};
-
-type ShippingQuote = {
-  cartSubtotal: number;
-  pickupLocation: string | null;
-  items: Array<{
-    cartItemId: string;
-    productName: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-  }>;
-  options: ShippingOptionQuote[];
-};
-
-type PreparedCheckout = {
-  orderId: string;
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  shippingOptionId: string;
-  shippingOptionName: string;
-  shippingType: 'seller_delivery' | 'pickup';
-  estimatedDeliveryMinMinutes: number | null;
-  estimatedDeliveryMaxMinutes: number | null;
-  pickupInstructions: string | null;
-  addressId: string | null;
-  addressLabel: string | null;
-  pickupLocation: string | null;
-};
-
-const CHECKOUT_API_BASE = API_BASE_URL;
 
 const getPayMongoErrorMessage = (error: any) => {
   const code = error?.code;
@@ -130,56 +67,101 @@ const getPayMongoErrorMessage = (error: any) => {
 };
 
 export default function CheckoutPage() {
+  const methodLogos: Record<
+    PaymentMethod,
+    { srcs: string[]; alt: string; label: string }
+  > = {
+    card: {
+      srcs: ['/payment-logos/visa.svg', '/payment-logos/mastercard.svg'],
+      alt: 'Cards',
+      label: 'Cards (Visa/Mastercard)',
+    },
+    gcash: {
+      srcs: ['/payment-logos/gcash.svg'],
+      alt: 'GCash',
+      label: 'GCash',
+    },
+    grab_pay: {
+      srcs: ['/payment-logos/grabpay.svg'],
+      alt: 'GrabPay',
+      label: 'GrabPay',
+    },
+    paymaya: {
+      srcs: ['/payment-logos/maya.svg'],
+      alt: 'Maya',
+      label: 'Maya',
+    },
+    billease: {
+      srcs: ['/payment-logos/billease.svg'],
+      alt: 'BillEase',
+      label: 'BillEase (BNPL)',
+    },
+    dob: {
+      srcs: ['/payment-logos/bpi.svg', '/payment-logos/unionbank.svg'],
+      alt: 'Online Banking',
+      label: 'Online Banking (BPI/UBP)',
+    },
+    brankas: {
+      srcs: [
+        '/payment-logos/bdo.svg',
+        '/payment-logos/metrobank.svg',
+        '/payment-logos/landbank.svg',
+      ],
+      alt: 'Online Banking',
+      label: 'Online Banking (BDO/Metrobank/LandBank)',
+    },
+    qrph: {
+      srcs: ['/payment-logos/qrph.svg'],
+      alt: 'QR Ph',
+      label: 'QR Ph',
+    },
+  };
   const params = useParams() as { merchantId?: string };
   const merchantIdParam = params?.merchantId || '';
   const merchantId = merchantIdParam ? Number(merchantIdParam) : NaN;
   const router = useRouter();
   const { items, isLoading } = useCart();
-  const { user, token: authToken } = useAuthContext();
-  const accessToken = authToken || getStoredToken();
+  const { user } = useAuthContext();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
-  // API-driven options (GET /api/payments/options via server action).
-  // `card` is excluded client-side, mirroring mobile's methodLogos filter.
-  const [payMethods, setPayMethods] = useState<PaymentOption[] | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const methods = await getPaymentOptions();
-        if (!active) return;
-        setPayMethods(methods.filter((m) => m.id !== 'card') as PaymentOption[]);
-      } catch {
-        // Offline CMS fallback: local catalog mirrors the canonical set.
-        if (!active) return;
-        setPayMethods(FALLBACK_PAYMENT_METHODS.filter((m) => m.id !== 'card') as PaymentOption[]);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  // Card Payment State (validated via expiry string)
+  const [cardNumber, setCardNumber] = useState('');
+  const [expiry, setExpiry] = useState(''); // MM/YY
+  const [cvc, setCvc] = useState('');
+  
   const [isPaying, setIsPaying] = useState(false);
-  const [isCheckingPaymentState, setIsCheckingPaymentState] = useState(false);
-  const [hasPendingRecovery, setHasPendingRecovery] = useState(false);
-  const [activeAddressId, setActiveAddressId] = useState<string | null>(null);
-  const [customerId, setCustomerId] = useState<string | null>(null);
-  const [isAddressReady, setIsAddressReady] = useState(false);
-  const [shippingQuote, setShippingQuote] = useState<ShippingQuote | null>(null);
-  const [selectedShippingOptionId, setSelectedShippingOptionId] = useState('');
-  const [shippingQuoteLoading, setShippingQuoteLoading] = useState(false);
-  const [shippingQuoteError, setShippingQuoteError] = useState<string | null>(null);
-  const [preparedCheckout, setPreparedCheckout] = useState<PreparedCheckout | null>(null);
-
+  const [paymentIntentId, setPaymentIntentId] = useState<string | null>(null);
+  const [clientKey, setClientKey] = useState<string | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
-  const [qrIntentId, setQrIntentId] = useState<string | null>(null);
 
-  const reconcileInFlightRef = useRef(false);
-  const pollingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const hasNavigatedToReturnRef = useRef(false);
-  const payGuardRef = useRef(false);
-  const checkoutIdempotencyKeyRef = useRef<string | null>(null);
+  const isFormValid = useMemo(() => {
+    if (!paymentMethod) return false;
+    if (paymentMethod !== 'card') return true;
+
+    const cleanCard = cardNumber.replace(/\D/g, '');
+    if (cleanCard.length < 13 || cleanCard.length > 19) return false;
+
+    if (!expiry || expiry.length < 5) return false;
+    const [expMonth, expYear] = expiry.split('/');
+
+    const month = parseInt(expMonth, 10);
+    if (isNaN(month) || month < 1 || month > 12) return false;
+
+    const year = parseInt(expYear, 10);
+    if (isNaN(year)) return false;
+
+    // Convert YY to YYYY
+    const fullYear = 2000 + year;
+    const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth() + 1;
+
+    if (fullYear < currentYear) return false;
+    if (fullYear === currentYear && month < currentMonth) return false;
+
+    const cleanCvc = cvc.replace(/\D/g, '');
+    if (cleanCvc.length < 3 || cleanCvc.length > 4) return false;
+
+    return true;
+  }, [paymentMethod, cardNumber, expiry, cvc]);
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat('en-PH', {
@@ -200,289 +182,7 @@ export default function CheckoutPage() {
   const merchantName = merchantItems[0]?.merchantName || 'Merchant';
   const merchantLogoUrl = merchantItems[0]?.merchantLogoUrl || null;
   const subtotal = merchantItems.reduce((sum, item) => sum + (item.subtotal || 0), 0);
-  const cartQuoteKey = merchantItems
-    .map((item) => `${item.id}:${item.quantity}:${item.subtotal}`)
-    .join('|');
-
-  const refreshActiveAddress = useCallback(async () => {
-    const userId = (user as any)?.id;
-    if (!userId) {
-      setActiveAddressId(null);
-      return;
-    }
-    try {
-      const response = await AddressService.getActiveAddress(userId, undefined, true);
-      setActiveAddressId(response.success && response.address ? String((response.address as any).id) : null);
-    } catch (error) {
-      console.error('Unable to refresh checkout address:', error);
-      setActiveAddressId(null);
-    }
-  }, [user]);
-
-  useAddressChange(() => {
-    void refreshActiveAddress();
-  });
-
-  // ---- identity + active address (mobile useActiveAddress equivalent) ----
-  useEffect(() => {
-    let active = true;
-    setIsAddressReady(false);
-    (async () => {
-      try {
-        const cid = await LocationBasedMerchantService.getCurrentCustomerId().catch(() => null);
-        if (!active) return;
-        setCustomerId(cid);
-        if (!cid) {
-          setActiveAddressId(null);
-          setIsAddressReady(true);
-          return;
-        }
-        const userId = (user as any)?.id;
-        if (!userId) {
-          setActiveAddressId(null);
-          setIsAddressReady(true);
-          return;
-        }
-        const res = await AddressService.getActiveAddress(userId, undefined, true);
-        if (!active) return;
-        setActiveAddressId(res.success && res.address ? String((res.address as any).id) : null);
-      } catch {
-        if (active) setActiveAddressId(null);
-      } finally {
-        if (active) setIsAddressReady(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
-  useEffect(() => {
-    if (!isAddressReady || isLoading || !merchantItems.length) {
-      setShippingQuote(null);
-      setSelectedShippingOptionId('');
-      setShippingQuoteError(null);
-      setShippingQuoteLoading(false);
-      return;
-    }
-    if (!customerId || !accessToken) {
-      setShippingQuote(null);
-      setSelectedShippingOptionId('');
-      setShippingQuoteError(
-        !customerId
-          ? 'Your customer account could not be verified. Please sign in again.'
-          : 'Your sign-in session could not be verified. Please sign in again.',
-      );
-      setShippingQuoteLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    let active = true;
-    setShippingQuote(null);
-    setShippingQuoteError(null);
-    setShippingQuoteLoading(true);
-
-    void (async () => {
-      try {
-        const response = await fetch(`${CHECKOUT_API_BASE}/customer/checkout/shipping/quote`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `JWT ${accessToken}`,
-          },
-          body: JSON.stringify({ merchantId, addressId: activeAddressId }),
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result?.error || 'Unable to calculate shipping for this address.');
-        }
-        const nextQuote = result as ShippingQuote;
-        if (!Array.isArray(nextQuote.options) || !nextQuote.options.length) {
-          throw new Error('No delivery or pickup options are available for this address.');
-        }
-        if (!active) return;
-        setShippingQuote(nextQuote);
-        setSelectedShippingOptionId((current) =>
-          nextQuote.options.some((option) => option.id === current) ? current : nextQuote.options[0].id,
-        );
-      } catch (error) {
-        if (!active || (error instanceof DOMException && error.name === 'AbortError')) return;
-        setShippingQuoteError(error instanceof Error ? error.message : 'Unable to calculate shipping for this address.');
-      } finally {
-        if (active) setShippingQuoteLoading(false);
-      }
-    })();
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [activeAddressId, accessToken, cartQuoteKey, customerId, isAddressReady, isLoading, merchantId, merchantItems.length, subtotal]);
-
-  const selectedShippingOption = shippingQuote?.options.find((option) => option.id === selectedShippingOptionId) ?? null;
-  const shippingSubtotal = preparedCheckout?.subtotal ?? shippingQuote?.cartSubtotal ?? subtotal;
-  const displayedDeliveryFee = preparedCheckout?.deliveryFee ?? selectedShippingOption?.fee ?? 0;
-  const displayedShippingType = preparedCheckout?.shippingType ?? selectedShippingOption?.type;
-  const displayedShippingName = preparedCheckout?.shippingOptionName ?? selectedShippingOption?.name;
-  const displayedAddressId = preparedCheckout?.addressId ?? activeAddressId;
-  const orderTotal = preparedCheckout?.total ??
-    Math.round((shippingSubtotal + displayedDeliveryFee + Number.EPSILON) * 100) / 100;
-  const isBelowPayMongoMinimum = orderTotal < PAYMONGO_MINIMUM_AMOUNT_PHP;
-  const isFormValid =
-    !!customerId &&
-    !!paymentMethod &&
-    (!!preparedCheckout || !!selectedShippingOption) &&
-    ((preparedCheckout?.shippingType ?? selectedShippingOption?.type) === 'pickup' || !!displayedAddressId) &&
-    !shippingQuoteLoading &&
-    (!shippingQuoteError || !!preparedCheckout);
-
-  const redirectToReturn = useCallback(
-    (paymentIntentId: string, orderId: string) => {
-      if (hasNavigatedToReturnRef.current) return;
-      hasNavigatedToReturnRef.current = true;
-      router.push(
-        `/checkout/${merchantId}/return?payment_intent_id=${encodeURIComponent(paymentIntentId)}&order_id=${encodeURIComponent(orderId)}` as any,
-      );
-    },
-    [router, merchantId],
-  );
-
-  // ---- pending-session recovery (mobile reconcileExistingPayment parity) ----
-  const reconcileExistingPayment = useCallback(
-    async (showLoader = false, blockOnPending = false) => {
-      if (!customerId || !Number.isFinite(merchantId) || reconcileInFlightRef.current) return;
-      reconcileInFlightRef.current = true;
-      try {
-        const customerKey = String(customerId);
-        const merchantKey = String(merchantId);
-        const pendingSession = await getPendingCheckoutSession(customerKey, merchantKey);
-        const linkedOrderId = await findActiveCartLinkedOrder(customerKey, merchantKey);
-
-        // Only auto-recover a checkout this device started recently — a stale
-        // order/cart link must never hijack a fresh checkout.
-        if (!pendingSession || !isPendingSessionFresh(pendingSession.createdAt)) {
-          if (pendingSession) {
-            await clearPendingCheckoutSession(customerKey, merchantKey);
-          }
-          setHasPendingRecovery(false);
-          return;
-        }
-
-        if (showLoader) setIsCheckingPaymentState(true);
-
-        if (linkedOrderId && linkedOrderId !== pendingSession.orderId) {
-          await clearPendingCheckoutSession(customerKey, merchantKey);
-          setHasPendingRecovery(false);
-          return;
-        }
-
-        const paymentStatus = await getCheckoutPaymentStatus({
-          paymentIntentId: pendingSession.paymentIntentId,
-          orderId: pendingSession.orderId,
-        });
-
-        if (paymentStatus.status === 'paid') {
-          redirectToReturn(
-            paymentStatus.paymentIntentId || pendingSession.paymentIntentId,
-            paymentStatus.orderId,
-          );
-          return;
-        }
-
-        if (paymentStatus.status === 'failed') {
-          await clearPendingCheckoutSession(customerKey, merchantKey);
-          setHasPendingRecovery(false);
-          return;
-        }
-
-        setHasPendingRecovery(blockOnPending && paymentStatus.status === 'pending');
-      } catch (err) {
-        console.error('Checkout payment reconciliation failed:', err);
-      } finally {
-        reconcileInFlightRef.current = false;
-        if (showLoader) setIsCheckingPaymentState(false);
-      }
-    },
-    [customerId, merchantId, redirectToReturn],
-  );
-
-  useEffect(() => {
-    reconcileExistingPayment(true).catch(() => undefined);
-  }, [reconcileExistingPayment]);
-
-  useEffect(() => {
-    if (!hasPendingRecovery) {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-      return;
-    }
-    pollingIntervalRef.current = setInterval(() => {
-      reconcileExistingPayment(false, true).catch(() => undefined);
-    }, 2500);
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-        pollingIntervalRef.current = null;
-      }
-    };
-  }, [hasPendingRecovery, reconcileExistingPayment]);
-
-  // Tab visible again → reconcile (web analogue of AppState active).
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        reconcileExistingPayment(true, true).catch(() => undefined);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [reconcileExistingPayment]);
-
-  const dismissPendingRecovery = useCallback(async () => {
-    if (!customerId || !Number.isFinite(merchantId)) return;
-    await clearPendingCheckoutSession(String(customerId), String(merchantId));
-    setHasPendingRecovery(false);
-    setQrImage(null);
-    setQrIntentId(null);
-    hasNavigatedToReturnRef.current = false;
-  }, [customerId, merchantId]);
-
-  const dismissQr = useCallback(() => {
-    setQrImage(null);
-    setQrIntentId(null);
-    setHasPendingRecovery(true);
-    reconcileExistingPayment(true).catch(() => undefined);
-  }, [reconcileExistingPayment]);
-
-  // ---- QR inline poll (mobile parity: paid → return, failed → alert) ----
-  useEffect(() => {
-    if (!qrIntentId || !customerId) return;
-    let cancelled = false;
-    const intervalId = setInterval(async () => {
-      if (cancelled) return;
-      try {
-        const paymentStatus = await getCheckoutPaymentStatus({ paymentIntentId: qrIntentId });
-        if (paymentStatus.status === 'paid' && paymentStatus.orderId) {
-          redirectToReturn(paymentStatus.paymentIntentId || qrIntentId, paymentStatus.orderId);
-        } else if (paymentStatus.status === 'failed') {
-          toast.error('Your QR Ph payment was not completed.');
-          setQrImage(null);
-          setQrIntentId(null);
-              }
-      } catch {
-        /* transient — next tick retries */
-      }
-    }, 2500);
-    return () => {
-      cancelled = true;
-      clearInterval(intervalId);
-    };
-  }, [qrIntentId, customerId, redirectToReturn]);
+  const total = subtotal;
 
   const createPaymentMethod = async (): Promise<string | null> => {
     try {
@@ -492,7 +192,7 @@ export default function CheckoutPage() {
         return null;
       }
       const billing = {
-        name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Kuya Cares Customer',
+        name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Tap2Go Customer',
         email: user?.email || 'customer@example.com',
         phone: '',
         address: { line1: '', line2: '', city: '', state: '', postal_code: '', country: 'PH' },
@@ -505,6 +205,16 @@ export default function CheckoutPage() {
           },
         },
       };
+
+      if (paymentMethod === 'card') {
+        const [expMonth, expYear] = expiry.split('/');
+        payload.data.attributes.details = {
+          card_number: cardNumber.replace(/\D/g, ''),
+          exp_month: parseInt(expMonth, 10),
+          exp_year: parseInt('20' + expYear, 10),
+          cvc: cvc.replace(/\D/g, ''),
+        };
+      }
 
       const resp = await fetch('https://api.paymongo.com/v1/payment_methods', {
         method: 'POST',
@@ -526,222 +236,15 @@ export default function CheckoutPage() {
     }
   };
 
-  const handlePayNow = async () => {
-    if (payGuardRef.current) return;
-    if (!customerId || !accessToken) {
-      toast.error('Your sign-in session could not be verified. Please sign in again.');
-      return;
-    }
-    if (!preparedCheckout && !selectedShippingOption) {
-      toast.error(shippingQuoteError || 'Select an available delivery or pickup option before paying.');
-      return;
-    }
-    if (
-      !preparedCheckout &&
-      selectedShippingOption?.type === 'seller_delivery' &&
-      !activeAddressId
-    ) {
-      toast.error('Please select a delivery address.');
-      return;
-    }
-    if (!paymentMethod) {
-      toast.error('Please select a payment method');
-      return;
-    }
-    if (isBelowPayMongoMinimum) {
-      toast.error('This checkout is below the PayMongo minimum of PHP 1.00. Please review your cart before paying.');
-      return;
-    }
-    payGuardRef.current = true;
-    setIsPaying(true);
-    setQrImage(null);
-    setQrIntentId(null);
+  const attachPaymentMethod = async (pmId: string, intentId: string, cKey: string) => {
     try {
       const pk = process.env.NEXT_PUBLIC_PAYMONGO_PUBLIC_KEY_LIVE;
-      if (!pk) {
-        throw new Error('Missing PayMongo public key');
-      }
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        Authorization: `JWT ${accessToken}`,
-      };
-
-      // 1. Payment method via PayMongo.
-      const pmId = await (async () => {
-        const billing = {
-          name: [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Kuya Cares Customer',
-          email: user?.email || 'customer@example.com',
-          phone: '',
-          address: { line1: '', line2: '', city: '', state: '', postal_code: '', country: 'PH' },
-        };
-        const resp = await fetch('https://api.paymongo.com/v1/payment_methods', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${typeof window !== 'undefined' ? window.btoa(pk + ':') : ''}`,
-          },
-          body: JSON.stringify({ data: { attributes: { type: paymentMethod, billing } } }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) {
-          throw new Error(data?.errors?.[0]?.detail || 'Failed to create payment method');
-        }
-        return data?.data?.id ? String(data.data.id) : null;
-      })();
-      if (!pmId) return;
-
-      // 2. Create the validated order so the payment intent can be checked against its total.
-      let checkout = preparedCheckout;
-      if (!checkout) {
-        const option = selectedShippingOption;
-        if (!option) throw new Error('Shipping options are no longer available. Refresh checkout and try again.');
-        const idempotencyKey = checkoutIdempotencyKeyRef.current ??
-          getCheckoutIdempotencyKey(String(customerId), String(merchantId));
-        checkoutIdempotencyKeyRef.current = idempotencyKey;
-
-        const checkoutResponse = await fetch(`${CHECKOUT_API_BASE}/customer/checkout`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            idempotencyKey,
-            quoteToken: option.quoteToken,
-          }),
-        });
-        const checkoutResult = await checkoutResponse.json().catch(() => ({}));
-        if (!checkoutResponse.ok) {
-          throw new Error(checkoutResult?.error || 'Unable to prepare your order. Refresh checkout and try again.');
-        }
-        if (checkoutResult?.status === 'cancelled') {
-          clearCheckoutIdempotencyKey(String(customerId), String(merchantId));
-          checkoutIdempotencyKeyRef.current = null;
-          throw new Error('Your previous checkout was cancelled. Refresh shipping options to start a new order.');
-        }
-        if (checkoutResult?.status !== 'pending') {
-          throw new Error('This order is no longer awaiting payment. Please check your orders before trying again.');
-        }
-
-        const persistedShipping = checkoutResult?.sellerShipping;
-        const orderId = checkoutResult?.orderId == null ? '' : String(checkoutResult.orderId);
-        const persistedSubtotal = Number(checkoutResult?.subtotal);
-        const persistedFee = Number(checkoutResult?.deliveryFee);
-        const persistedShippingFee = Number(persistedShipping?.fee);
-        const persistedTotal = Number(checkoutResult?.total);
-        const persistedOptionId = typeof persistedShipping?.optionId === 'string'
-          ? persistedShipping.optionId.trim()
-          : '';
-        if (
-          !orderId ||
-          !persistedShipping ||
-          !persistedOptionId ||
-          !Number.isFinite(persistedSubtotal) ||
-          !Number.isFinite(persistedFee) ||
-          !Number.isFinite(persistedShippingFee) ||
-          Math.round(persistedShippingFee * 100) !== Math.round(persistedFee * 100) ||
-          !Number.isFinite(persistedTotal) ||
-          !['seller_delivery', 'pickup'].includes(persistedShipping.type)
-        ) {
-          throw new Error('The server returned incomplete checkout totals. Please refresh checkout before paying.');
-        }
-
-        checkout = {
-          orderId,
-          subtotal: persistedSubtotal,
-          deliveryFee: persistedFee,
-          total: persistedTotal,
-          shippingOptionId: persistedOptionId,
-          shippingOptionName: String(persistedShipping.optionName || 'Seller delivery'),
-          shippingType: persistedShipping.type,
-          estimatedDeliveryMinMinutes: persistedShipping.estimatedDeliveryMinMinutes == null
-            ? null
-            : Number(persistedShipping.estimatedDeliveryMinMinutes),
-          estimatedDeliveryMaxMinutes: persistedShipping.estimatedDeliveryMaxMinutes == null
-            ? null
-            : Number(persistedShipping.estimatedDeliveryMaxMinutes),
-          pickupInstructions: persistedShipping.pickupInstructions == null
-            ? null
-            : String(persistedShipping.pickupInstructions),
-          addressId: persistedShipping.addressId == null ? null : String(persistedShipping.addressId),
-          addressLabel: persistedShipping.address?.formattedAddress
-            ? String(persistedShipping.address.formattedAddress)
-            : null,
-          pickupLocation: persistedShipping.pickupLocation
-            ? String(persistedShipping.pickupLocation)
-            : null,
-        };
-        setPreparedCheckout(checkout);
-
-        const quoteDoesNotMatchPreparedOrder =
-          checkout.shippingOptionId !== option.id ||
-          checkout.shippingType !== option.type ||
-          checkout.shippingOptionName !== option.name ||
-          Math.round(checkout.deliveryFee * 100) !== Math.round(option.fee * 100) ||
-          checkout.estimatedDeliveryMinMinutes !== option.estimatedDeliveryMinMinutes ||
-          checkout.estimatedDeliveryMaxMinutes !== option.estimatedDeliveryMaxMinutes ||
-          checkout.pickupInstructions !== option.pickupInstructions ||
-          checkout.addressId !== activeAddressId ||
-          (option.type === 'pickup' && checkout.pickupLocation !== shippingQuote?.pickupLocation) ||
-          Math.round(checkout.total * 100) !== Math.round(orderTotal * 100);
-        if (quoteDoesNotMatchPreparedOrder) {
-          throw new Error('Your shipping details or total changed. Review the updated order summary, then press Pay again to continue.');
-        }
-      }
-
-      const paymentAmount = Math.round(checkout.total * 100);
-      if (paymentAmount < PAYMONGO_MINIMUM_AMOUNT_PHP * 100) {
-        throw new Error('Checkout total is below the PayMongo minimum of PHP 1.00.');
-      }
-
-      // 3. Payment intent: CMS verifies the centavo amount against the saved order.
-      const intentResponse = await fetch(`${CHECKOUT_API_BASE}/create-payment-intent`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          amount: paymentAmount,
-          currency: 'PHP',
-          orderId: checkout.orderId,
-          description: `Order from ${merchantName}`,
-          metadata: {
-            userId: (user as any)?.id,
-            merchantId,
-            addressId: checkout.addressId,
-          },
-        }),
-      });
-      const intentData = await intentResponse.json();
-      if (!intentResponse.ok) {
-        const firstErr = (intentData as any)?.details?.errors?.[0] || (intentData as any)?.errors?.[0];
-        throw new Error(firstErr ? getPayMongoErrorMessage(firstErr) : intentData.error || 'Failed to create payment intent');
-      }
-      const intentId = intentData?.data?.id ? String(intentData.data.id) : null;
-      const cKey = intentData?.data?.attributes?.client_key
-        ? String(intentData.data.attributes.client_key)
-        : null;
-      if (!intentId || !cKey) {
-        throw new Error('Missing intent/client_key from CMS response');
-      }
-
-      // 4. Record the transaction and pending-payment recovery state.
-      await createPendingTransaction({
-        accessToken,
-        orderId: checkout.orderId,
-        paymentIntentId: intentId,
-        paymentMethod: paymentMethod as string,
-        amount: checkout.total,
-      });
-      await savePendingCheckoutSession({
-        customerId: String(customerId),
-        merchantId: String(merchantId),
-        orderId: checkout.orderId,
-        paymentIntentId: intentId,
-        createdAt: new Date().toISOString(),
-      });
-
-      // 5. Attach → redirect / QR / success.
+      if (!pk) throw new Error('Missing PayMongo public key');
       const returnUrl =
         typeof window !== 'undefined'
-          ? `${window.location.origin}/checkout/${merchantId}/return?payment_intent_id=${encodeURIComponent(intentId)}&order_id=${encodeURIComponent(checkout.orderId)}`
-          : `https://app.kuyacares.com/checkout/${merchantId}/return`;
-      const attachResponse = await fetch(
+          ? `${window.location.origin}/checkout/${merchantId}/return`
+          : `https://app.tap2goph.com/checkout/${merchantId}/return`;
+      const resp = await fetch(
         `https://api.paymongo.com/v1/payment_intents/${intentId}/attach`,
         {
           method: 'POST',
@@ -758,14 +261,15 @@ export default function CheckoutPage() {
               },
             },
           }),
-        },
+        }
       );
-      const attachData = await attachResponse.json();
-      if (!attachResponse.ok) {
-        throw new Error(attachData?.errors?.[0]?.detail || 'Failed to attach payment method');
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data?.errors?.[0]?.detail || 'Failed to attach payment method');
       }
-      const status = attachData?.data?.attributes?.status;
-      const nextAction = attachData?.data?.attributes?.next_action;
+      const attrs = data?.data?.attributes || {};
+      const status = attrs?.status;
+      const nextAction = attrs?.next_action;
       if (status === 'awaiting_next_action' && nextAction) {
         if (nextAction?.redirect?.url) {
           window.location.assign(nextAction.redirect.url);
@@ -773,28 +277,80 @@ export default function CheckoutPage() {
         }
         if (nextAction?.code?.image_url) {
           setQrImage(nextAction.code.image_url);
-          setQrIntentId(intentId);
           toast.success('Scan the QR to pay');
           return;
         }
       }
       if (status === 'succeeded') {
-        redirectToReturn(intentId, checkout.orderId);
+        toast.success('Payment completed');
         return;
       }
-      throw new Error(`Unexpected payment status: ${status}`);
+      toast('Payment processing started');
+    } catch (e: any) {
+      toast.error(e?.message || 'Attach failed');
+    }
+  };
+
+  const handlePayNow = async () => {
+    if (!Number.isFinite(subtotal) || subtotal <= 0 || isPaying || !isFormValid) return;
+    setIsPaying(true);
+    setPaymentIntentId(null);
+    setClientKey(null);
+    setQrImage(null);
+    try {
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
+      console.log('Using API_BASE:', API_BASE); // Debug log
+
+      const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (apiKey) {
+        headers.Authorization = `users API-Key ${apiKey}`;
+      }
+      const amount = Math.round(subtotal * 100);
+      const payload = { amount, currency: 'PHP' };
+      console.log('Sending payload:', payload); // Debug log
+
+      const response = await fetch(`${API_BASE}/create-payment-intent`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      console.log('Response status:', response.status); // Debug log
+      
+      const data = await response.json();
+      console.log('Response data:', data); // Debug log
+
+      if (!response.ok) {
+        const payMongoErrors = data?.details?.errors;
+        if (payMongoErrors && payMongoErrors.length > 0) {
+          throw new Error(getPayMongoErrorMessage(payMongoErrors[0]));
+        }
+        const detail = data?.details ? JSON.stringify(data.details) : '';
+        throw new Error((data?.error || 'Failed to create payment intent') + (detail ? ` ${detail}` : ''));
+      }
+      const intentId = data?.data?.id ? String(data.data.id) : null;
+      const cKey = data?.data?.attributes?.client_key ? String(data.data.attributes.client_key) : null;
+      setPaymentIntentId(intentId);
+      setClientKey(cKey);
+      toast.success('Payment intent created');
+
+      if (!intentId || !cKey) {
+        throw new Error('Missing intent/client_key from PayMongo');
+      }
+      const pmId = await createPaymentMethod();
+      if (!pmId) return;
+      await attachPaymentMethod(pmId, intentId, cKey);
     } catch (error: any) {
       toast.error(error?.message || 'Checkout failed');
     } finally {
-      payGuardRef.current = false;
       setIsPaying(false);
     }
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
-        <div className="bg-white dark:bg-[#111111] shadow-sm">
+      <div className="min-h-screen bg-gray-50">
+        <div className="bg-white shadow-sm">
           <div className="px-2.5 py-4 flex items-center gap-3">
             <div className="w-8 h-8 rounded-full flex items-center justify-center">
               <i className="fas fa-arrow-left text-gray-300 text-sm" />
@@ -809,7 +365,7 @@ export default function CheckoutPage() {
           </div>
         </div>
         <div className="px-3 py-4 space-y-4">
-          <div className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-3">
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-4 w-40" />
             <Skeleton className="h-10 w-full" />
@@ -821,8 +377,8 @@ export default function CheckoutPage() {
 
   if (!Number.isFinite(merchantId) || merchantItems.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
-        <div className="bg-white dark:bg-[#111111] shadow-sm">
+      <div className="min-h-screen bg-gray-50">
+        <div className="bg-white shadow-sm">
           <div className="px-2.5 py-4 flex items-center gap-3">
             <button
               type="button"
@@ -842,8 +398,8 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
-      <div className="bg-white dark:bg-[#111111] shadow-sm">
+    <div className="min-h-screen bg-gray-50">
+      <div className="bg-white shadow-sm">
         <div className="px-2.5 py-4 flex items-center gap-3">
           <button
             type="button"
@@ -853,7 +409,7 @@ export default function CheckoutPage() {
             <i className="fas fa-arrow-left text-gray-700 text-sm" />
           </button>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-gray-100 dark:bg-[#1c1c1c] flex items-center justify-center overflow-hidden">
+            <div className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden">
               {merchantLogoUrl ? (
                 <ImageWrapper
                   src={merchantLogoUrl}
@@ -877,310 +433,174 @@ export default function CheckoutPage() {
       </div>
 
       <div className="px-3 py-4 space-y-4">
-        <CheckoutAddressSection className="h-full" disabled={!!preparedCheckout || isPaying} />
-
-        <section
-          aria-labelledby="shipping-options-heading"
-          className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-3"
-        >
-          <div>
-            <h2 id="shipping-options-heading" className="text-sm font-semibold text-gray-900 dark:text-white">
-              Delivery or pickup
-            </h2>
-            <p className="mt-1 text-xs text-gray-500 dark:text-[#a1a1aa]">
-              Options and fees are based on this seller, your address, and current cart.
-            </p>
-          </div>
-
-          {shippingQuoteLoading && (
-            <p role="status" className="text-sm text-gray-500">Checking seller delivery coverage and fees…</p>
-          )}
-          {shippingQuoteError && (
-            <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              {shippingQuoteError}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <CheckoutAddressSection className="h-full" />
+          
+          <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3 h-full">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-900">Order summary</h2>
+              <span className="text-xs text-gray-500">
+                {merchantItems.length} {merchantItems.length === 1 ? 'item' : 'items'}
+              </span>
             </div>
-          )}
-
-          {preparedCheckout ? (
-            <div className="rounded-xl border border-[#239459]/30 bg-[#239459]/5 p-3 text-sm">
-              <p className="font-semibold text-gray-900 dark:text-white">
-                {preparedCheckout.shippingType === 'pickup' ? 'Seller pickup' : preparedCheckout.shippingOptionName}
-                {' · '}{formatCurrency(preparedCheckout.deliveryFee)}
-              </p>
-              {preparedCheckout.shippingType === 'seller_delivery' && preparedCheckout.addressLabel && (
-                <p className="mt-1 text-xs text-gray-600 dark:text-[#a1a1aa]">
-                  Delivery address: {preparedCheckout.addressLabel}
-                </p>
-              )}
-              {preparedCheckout.shippingType === 'pickup' && preparedCheckout.pickupLocation && (
-                <p className="mt-1 text-xs text-gray-600 dark:text-[#a1a1aa]">
-                  Pickup from: {preparedCheckout.pickupLocation}
-                </p>
-              )}
-              {preparedCheckout.shippingType === 'seller_delivery' &&
-                preparedCheckout.estimatedDeliveryMinMinutes != null &&
-                preparedCheckout.estimatedDeliveryMaxMinutes != null && (
-                  <p className="mt-1 text-xs text-gray-600 dark:text-[#a1a1aa]">
-                    {preparedCheckout.estimatedDeliveryMinMinutes}–{preparedCheckout.estimatedDeliveryMaxMinutes} min estimate
-                  </p>
-                )}
-              {preparedCheckout.shippingType === 'pickup' && preparedCheckout.pickupInstructions && (
-                <p className="mt-1 text-xs text-gray-600 dark:text-[#a1a1aa]">
-                  {preparedCheckout.pickupInstructions}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-gray-500 dark:text-[#a1a1aa]">
-                This shipping choice is locked to the pending order.
-              </p>
-            </div>
-          ) : shippingQuote?.options.map((option) => {
-            const selected = option.id === selectedShippingOptionId;
-            const deliveryEstimate = option.estimatedDeliveryMinMinutes && option.estimatedDeliveryMaxMinutes
-              ? `${option.estimatedDeliveryMinMinutes}–${option.estimatedDeliveryMaxMinutes} min estimate`
-              : null;
-            return (
-              <label
-                key={option.id}
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
-                  selected
-                    ? 'border-[#239459] bg-[#239459]/5'
-                    : 'border-gray-200 hover:border-gray-300 dark:border-[#3f3f46] dark:hover:border-[#52525b]'
-                } ${shippingQuoteLoading ? 'opacity-60' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="seller-shipping-option"
-                  value={option.id}
-                  checked={selected}
-                  disabled={shippingQuoteLoading}
-                  onChange={() => setSelectedShippingOptionId(option.id)}
-                  className="mt-1 accent-[#239459]"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center justify-between gap-3">
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {option.type === 'pickup' ? 'Seller pickup' : option.name}
-                    </span>
-                    <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-white">
-                      {formatCurrency(option.fee)}
-                    </span>
-                  </span>
-                  {deliveryEstimate && (
-                    <span className="mt-1 block text-xs text-gray-500 dark:text-[#a1a1aa]">{deliveryEstimate}</span>
-                  )}
-                  {option.type === 'pickup' && option.pickupInstructions && (
-                    <span className="mt-1 block text-xs text-gray-500 dark:text-[#a1a1aa]">
-                      {option.pickupInstructions}
-                    </span>
-                  )}
-                  {option.type === 'pickup' && shippingQuote?.pickupLocation && (
-                    <span className="mt-1 block text-xs text-gray-500 dark:text-[#a1a1aa]">
-                      Pickup from: {shippingQuote.pickupLocation}
-                    </span>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-
-          {!isAddressReady && <p role="status" className="text-sm text-gray-500">Loading address and shipping choices…</p>}
-          {!shippingQuoteLoading && !shippingQuoteError && !shippingQuote?.options.length && isAddressReady && !isLoading && merchantItems.length > 0 && (
-            <p className="text-sm text-gray-500">
-              {activeAddressId
-                ? 'No seller delivery or pickup option is available for the selected address.'
-                : 'Select an address for delivery, or continue with pickup if the seller offers it.'}
-            </p>
-          )}
-        </section>
-
-        <div className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-3 h-full">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-gray-900">Order summary</h2>
-            <span className="text-xs text-gray-500">
-              {merchantItems.length} {merchantItems.length === 1 ? 'item' : 'items'}
-            </span>
-          </div>
-          <div className="space-y-2">
-            {merchantItems.map((item) => {
-              const pricedLine = shippingQuote?.items.find((line) => line.cartItemId === String(item.id));
-              return (
-              <div key={item.id} className="flex items-start gap-3 text-sm">
-                <div className="h-16 w-16 flex-shrink-0 bg-gray-100 rounded-md overflow-hidden border border-gray-200">
-                  {item.imageUrl ? (
-                    <ImageWrapper
-                      src={item.imageUrl}
-                      alt={item.productName || 'Product'}
-                      width={64}
-                      height={64}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center text-gray-400">
-                      <i className="fas fa-image" />
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex justify-between">
-                    <div className="font-medium text-gray-900 line-clamp-2">
-                      {(pricedLine?.quantity ?? item.quantity)}x {pricedLine?.productName || item.productName || 'Product'}
-                    </div>
-                    <div className="text-gray-900 font-semibold ml-2">
-                      {formatCurrency(pricedLine?.totalPrice ?? item.subtotal ?? 0)}
-                    </div>
+            <div className="space-y-2">
+              {merchantItems.map((item) => (
+                <div key={item.id} className="flex items-start gap-3 text-sm">
+                  <div className="h-16 w-16 flex-shrink-0 bg-gray-100 rounded-md overflow-hidden border border-gray-200">
+                    {item.imageUrl ? (
+                      <ImageWrapper
+                        src={item.imageUrl}
+                        alt={item.productName || 'Product'}
+                        width={64}
+                        height={64}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center text-gray-400">
+                        <i className="fas fa-image" />
+                      </div>
+                    )}
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">Qty {item.quantity}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex justify-between">
+                      <div className="font-medium text-gray-900 line-clamp-2">
+                        {item.productName || 'Product'}
+                      </div>
+                      <div className="text-gray-900 font-semibold ml-2">
+                        {formatCurrency(item.subtotal || 0)}
+                      </div>
+                    </div>
+                    <div className="text-xs text-gray-500 mt-1">Qty {item.quantity}</div>
+                  </div>
                 </div>
+              ))}
+            </div>
+            <div className="border-t border-gray-100 pt-3 space-y-2 text-sm">
+              <div className="flex items-center justify-between text-gray-600">
+                <span>Subtotal</span>
+                <span>{formatCurrency(subtotal)}</span>
               </div>
-              );
-            })}
-          </div>
-          <div className="border-t border-gray-100 pt-3 space-y-2 text-sm">
-            <div className="flex items-center justify-between text-gray-600">
-              <span>Subtotal</span>
-              <span>{formatCurrency(shippingSubtotal)}</span>
-            </div>
-            <div className="flex items-center justify-between text-gray-600">
-              <span>{displayedShippingType === 'pickup' ? 'Pickup fee' : 'Delivery fee'}</span>
-              <span>{selectedShippingOption || preparedCheckout ? formatCurrency(displayedDeliveryFee) : '—'}</span>
-            </div>
-            {displayedShippingType === 'seller_delivery' && displayedShippingName && (
-              <p className="text-xs text-gray-500">
-                Seller-arranged delivery · {displayedShippingName}
-              </p>
-            )}
-            <div className="flex items-center justify-between font-semibold text-gray-900">
-              <span>Total</span>
-              <span>{formatCurrency(orderTotal)}</span>
+              <div className="flex items-center justify-between font-semibold text-gray-900">
+                <span>Total</span>
+                <span>{formatCurrency(total)}</span>
+              </div>
             </div>
           </div>
         </div>
 
-        {isBelowPayMongoMinimum && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-2xl p-4">
-            <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Checkout total is below PHP 1.00</p>
-            <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
-              PayMongo rejects payments below PHP 1.00. This usually means one of the items in the cart has an incomplete or underpriced configuration.
-            </p>
-          </div>
-        )}
-
-        {(isCheckingPaymentState || hasPendingRecovery) && (
-          <div className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-2">
-            <p className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <i className="fas fa-shield-alt" style={{ color: '#239459' }} />
-              {hasPendingRecovery ? 'Payment confirmation in progress' : 'Checking payment status'}
-            </p>
-            <p className="text-xs text-gray-500">
-              {hasPendingRecovery
-                ? 'We found an existing payment attempt for this checkout. Once PayMongo confirms it, this screen will move automatically to your thank-you page.'
-                : 'Please wait while we verify whether this checkout already has a completed payment.'}
-            </p>
-            {hasPendingRecovery && (
-              <button
-                type="button"
-                onClick={dismissPendingRecovery}
-                className="w-full py-2 bg-gray-100 rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-200"
-              >
-                Start a new payment
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-3">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
           <h2 className="text-sm font-semibold text-gray-900">Payment method</h2>
           <div className="grid grid-cols-1 gap-2">
-            {payMethods == null ? (
-              // Skeleton rows while options resolve from the API.
-              [0, 1, 2].map((i) => (
-                <div key={i} className="w-full rounded-lg border border-gray-200 dark:border-[#3f3f46] bg-white dark:bg-[#1c1c1c] animate-pulse">
-                  <div className="flex items-center gap-3 px-3 py-2">
-                    <div className="h-6 w-24 bg-gray-200 rounded" />
-                    <div className="h-4 w-20 bg-gray-100 rounded" />
-                  </div>
-                </div>
-              ))
-            ) : (
-              payMethods.map((method) => {
-                const logos = logosFor(method.id);
-                const selected = paymentMethod === method.id;
-                // Single-logo marks are self-describing (the artwork carries
-                // the brand) — render them alone with an accessible name so
-                // the label isn't duplicated ("GCash GCash"). Multi-logo
-                // groups keep the API label for clarity.
-                const showLabel = logos.srcs.length !== 1;
-                return (
+            {(Object.keys(methodLogos) as PaymentMethod[])
+              .filter((key) => key !== 'card') // Disable card payment temporarily
+              .map((key: PaymentMethod) => {
+              const logos = methodLogos[key];
+              const selected = paymentMethod === key;
+              return (
+                <div key={key} className="space-y-3">
                   <button
-                    key={method.id}
                     type="button"
-                    onClick={() => setPaymentMethod(method.id as PaymentMethod)}
-                    aria-label={method.label}
-                    title={method.hint ?? method.label}
-                    className="w-full rounded-lg border bg-white dark:bg-[#1c1c1c] hover:bg-gray-50 dark:hover:bg-[#262626] transition-colors text-left"
+                    onClick={() => setPaymentMethod(key)}
+                    className="w-full rounded-lg border bg-white hover:bg-gray-50 transition-colors text-left"
                     style={{
-                      borderColor: selected ? '#239459' : '#e5e7eb',
+                      borderColor: selected ? '#eba236' : '#e5e7eb',
                       boxShadow: selected ? '0 0 0 2px rgba(235,162,54,0.15)' : undefined,
                     }}
                   >
                     <div className="flex items-center gap-3 px-3 py-2">
                       <div className="flex items-center gap-2">
-                        {logos.srcs.map(({ src, alt }) => (
+                        {logos.srcs.map((src) => (
                           <div key={src} className="h-6 w-auto flex items-center">
-                            <ImageWrapper src={src} alt={alt} width={72} height={24} className="object-contain" />
+                            <ImageWrapper src={src} alt={logos.alt} width={72} height={24} className="object-contain" />
                           </div>
                         ))}
                       </div>
-                      {showLabel && (
-                        <span className="text-sm font-semibold text-gray-900">{method.label}</span>
-                      )}
-                      {selected && (
-                        <i className="fas fa-check-circle ml-auto" style={{ color: '#239459' }} />
-                      )}
+                      <span className="text-sm font-semibold text-gray-900">{logos.label}</span>
                     </div>
                   </button>
-                );
-              })
-            )}
+
+                  {selected && key === 'card' && (
+                    <div className="p-4 border border-gray-100 rounded-lg bg-gray-50 space-y-3">
+                      <div className="space-y-1">
+                        <label className="text-xs font-medium text-gray-700">Card number</label>
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={cardNumber}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, '');
+                              const formatted = val.replace(/(\d{4})(?=\d)/g, '$1 ').trim();
+                              if (val.length <= 19) setCardNumber(formatted);
+                            }}
+                            placeholder="0000 0000 0000 0000"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+                            maxLength={23} // 19 digits + 4 spaces
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-gray-700">Expiry date</label>
+                          <input
+                            type="text"
+                            value={expiry}
+                            onChange={(e) => {
+                              let val = e.target.value.replace(/\D/g, '');
+                              if (val.length >= 3) {
+                                val = val.slice(0, 2) + '/' + val.slice(2);
+                              }
+                              if (val.length <= 5) setExpiry(val);
+                            }}
+                            placeholder="MM/YY"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-gray-700">CVC</label>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={cvc}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/\D/g, '');
+                                if (val.length <= 4) setCvc(val);
+                              }}
+                              placeholder="123"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
+                              maxLength={4}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111111] rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-[#262626] space-y-3">
-          <div className="flex items-center justify-between text-sm font-semibold text-gray-900">
-            <span>Total</span>
-            <span>{formatCurrency(orderTotal)}</span>
-          </div>
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
           <button
             type="button"
             onClick={handlePayNow}
-            disabled={
-              !isFormValid ||
-              isPaying ||
-              isBelowPayMongoMinimum
-            }
+            disabled={isPaying || total <= 0 || !isFormValid}
             className="w-full text-white rounded-full py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ backgroundColor: '#239459' }}
+            style={{ backgroundColor: '#eba236' }}
           >
-            {isPaying
-              ? 'Processing payment...'
-              : `Pay ${formatCurrency(orderTotal)}`}
+            {isPaying ? 'Processing payment...' : 'Pay now'}
           </button>
+          {paymentIntentId && (
+            <div className="text-xs text-gray-500 text-center">
+              Payment intent: {paymentIntentId}
+            </div>
+          )}
           {qrImage && (
-            <div className="mt-3 p-3 border border-gray-200 dark:border-[#3f3f46] rounded-lg bg-gray-50 dark:bg-[#1c1c1c]">
-              <p className="text-sm font-bold text-gray-900 mb-1 text-center">Scan QR Code to Pay</p>
-              <p className="text-xs text-gray-500 mb-2 text-center">
-                Scan this QR code using your preferred banking or e-wallet app (Maya, GCash, BDO, BPI, etc.) to complete your payment.
-              </p>
+            <div className="mt-3 p-3 border rounded-lg bg-gray-50">
+              <p className="text-xs text-gray-700 mb-2 text-center">Scan the QR Ph code to complete payment</p>
               <div className="flex justify-center">
                 <img src={qrImage} alt="QR Ph" className="w-56 h-56 object-contain" />
               </div>
-              <button
-                type="button"
-                onClick={dismissQr}
-                className="mt-3 w-full py-2 bg-gray-100 dark:bg-[#262626] rounded-xl text-sm font-bold text-gray-700 dark:text-[#e4e4e7] hover:bg-gray-200 dark:hover:bg-[#333333]"
-              >
-                Cancel Payment
-              </button>
             </div>
           )}
         </div>

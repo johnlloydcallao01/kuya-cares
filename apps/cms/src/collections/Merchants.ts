@@ -1,5 +1,4 @@
 import type { CollectionConfig } from 'payload'
-import { APIError } from 'payload'
 import { getStoreHoursStatus, validateStoreHoursFields } from '@/utils/storeHours'
 import { createAdminNotificationFanout } from '../utils/notificationFanout'
 
@@ -216,23 +215,6 @@ export const Merchants: CollectionConfig = {
       },
     },
 
-    {
-      name: 'seller_pickup_enabled',
-      type: 'checkbox',
-      defaultValue: false,
-      admin: {
-        description: 'Allow customers to pick up orders from this outlet.',
-      },
-    },
-    {
-      name: 'seller_pickup_instructions',
-      type: 'textarea',
-      maxLength: 1000,
-      admin: {
-        description: 'Instructions shown to customers choosing seller pickup.',
-      },
-    },
-
 
 
     // === MEDIA AND BRANDING ===
@@ -315,73 +297,34 @@ export const Merchants: CollectionConfig = {
       name: 'activeAddress',
       type: 'relationship',
       relationTo: 'addresses',
-      filterOptions: async ({ relationTo: _relationTo, data, id, user: _user, req }) => {
-        // Partial Local API updates may omit vendor and activeAddress from `data`.
-        // Resolve both from the existing merchant so unchanged relationships remain
-        // valid while unrelated fields are updated.
-        let merchantVendor = data?.vendor
-        let existingActiveAddress = null as unknown
-        if (id != null) {
+      filterOptions: async ({ relationTo: _relationTo, data, user: _user, req }) => {
+        // If we have merchant data with a vendor relationship
+        if (data?.vendor) {
           try {
-            const merchant = await req.payload.findByID({
-              collection: 'merchants',
-              id,
-              depth: 1,
-              overrideAccess: true,
-            })
-            merchantVendor ??= merchant?.vendor
-            existingActiveAddress = merchant?.activeAddress
-          } catch (error) {
-            console.error('Error resolving existing merchant relationships for activeAddress filterOptions:', error)
-            return false
-          }
-        }
+            let vendorUserId;
 
-        const existingActiveAddressId =
-          existingActiveAddress && typeof existingActiveAddress === 'object'
-            ? (existingActiveAddress as Record<string, unknown>).id
-            : existingActiveAddress
-
-        // The vendor may be partially populated (id only) in Payload's merged data.
-        // Resolve its user relation by ID rather than treating that object as unusable.
-        if (merchantVendor) {
-          try {
-            let vendorUserId: number | string | undefined
-            const vendorId =
-              typeof merchantVendor === 'object'
-                ? merchantVendor.id
-                : merchantVendor
-
-            if (typeof merchantVendor === 'object' && merchantVendor.user) {
-              vendorUserId =
-                typeof merchantVendor.user === 'object'
-                  ? merchantVendor.user.id
-                  : merchantVendor.user
-            }
-
-            if (vendorUserId == null && vendorId != null) {
+            // If vendor is just an ID (string/number), we need to fetch the vendor to get the user
+            if (typeof data.vendor === 'string' || typeof data.vendor === 'number') {
               const vendor = await req.payload.findByID({
                 collection: 'vendors',
-                id: vendorId,
+                id: data.vendor,
                 depth: 1, // This will populate the user relationship
               });
 
               if (vendor?.user) {
                 vendorUserId = typeof vendor.user === 'object' ? vendor.user.id : vendor.user;
               }
+            } else if (data.vendor?.user) {
+              // If vendor is populated, get the user ID
+              vendorUserId = typeof data.vendor.user === 'object' ? data.vendor.user.id : data.vendor.user;
             }
 
             if (vendorUserId) {
-              const ownerFilter = { user: { equals: vendorUserId } }
-              if (existingActiveAddressId != null) {
-                return {
-                  or: [
-                    ownerFilter,
-                    { id: { equals: existingActiveAddressId } },
-                  ],
-                }
-              }
-              return ownerFilter
+              return {
+                user: {
+                  equals: vendorUserId,
+                },
+              };
             }
           } catch (error) {
             console.error('Error in activeAddress filterOptions:', error);
@@ -633,21 +576,6 @@ export const Merchants: CollectionConfig = {
         description: 'IANA timezone identifier (e.g., Asia/Manila, Asia/Singapore, America/New_York)',
       },
     },
-
-    // === MEMBERSHIP BOOST (§2.7 — service-layer enforcement only) ===
-    {
-      name: 'isFeatured',
-      type: 'checkbox',
-      defaultValue: false,
-      admin: { description: 'Requires vendor visibility_boost > 0 (checked in service layer)' },
-    },
-    {
-      name: 'listingBoost',
-      type: 'number',
-      min: 0,
-      max: 100,
-      defaultValue: 0,
-    },
   ],
   indexes: [
     {
@@ -703,27 +631,6 @@ export const Merchants: CollectionConfig = {
       ({ data }) => data ? validateStoreHoursFields(data as Record<string, unknown>) : data,
     ],
     beforeChange: [
-      // Membership enforcement (membership.md §5): block going-online without membership.
-      // Going-offline (isActive/isAcceptingOrders false, operationalStatus != open) always allowed.
-      (async ({ data, req, operation }: any) => {
-        try {
-          const goingOnline =
-            data?.isActive === true || data?.isAcceptingOrders === true || data?.operationalStatus === 'open'
-          if (goingOnline && (operation === 'create' || operation === 'update')) {
-            const raw = (data as Record<string, any>)?.vendor
-            const vendorId = raw == null ? null : typeof raw === 'object' && 'id' in (raw as any) ? String((raw as any).id) : String(raw)
-            if (vendorId) {
-              const mod = await import('@/utils/membershipGuard')
-              await mod.requireActiveMembership(req?.payload ?? (req as any)?.payload, vendorId, { fn: 'merchants.beforeChange' })
-            }
-          }
-        } catch (e) {
-          const ee = e as unknown as { status?: number; code?: string }
-          if (ee?.status === 402 || ee?.code === 'MEMBERSHIP_REQUIRED') throw e
-          // Guard module missing or enforcement off → allow (fail-open for seeds/tests)
-        }
-        return data
-      }) as never,
       ({ data }) => {
         // Auto-generate outletCode if not provided
         if (!data.outletCode && data.outletName) {

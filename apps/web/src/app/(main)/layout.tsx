@@ -21,8 +21,8 @@ export default function MainLayout({
   const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [isDesktop, setIsDesktop] = useState(false)
-  const isMerchantsPage = pathname === '/merchants'
-
+  const isNearbyPage = pathname === '/nearby-restaurants'
+  const isNewlyUpdatedPage = pathname === '/newly-updated'
   const isMerchantPage = pathname.startsWith('/merchant/')
   const isResultsPage = pathname === '/results'
 
@@ -81,9 +81,9 @@ export default function MainLayout({
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+      <div className="min-h-screen bg-gray-50" style={{ backgroundColor: '#f9fafb' }}>
         {/* Header - Persistent across all pages except addresses; hide on mobile/tablet for specific pages */}
-        {!isAddressesPage && !((isMerchantsPage || isMerchantPage || isResultsPage) && !isDesktop) && (
+        {!isAddressesPage && !((isNearbyPage || isNewlyUpdatedPage || isMerchantPage || isResultsPage) && !isDesktop) && (
           <Header
             sidebarOpen={sidebarOpen}
             onToggleSidebar={toggleSidebar}
@@ -101,15 +101,16 @@ export default function MainLayout({
 
         {/* Main Content Area - Only this changes during navigation */}
         <main
-          className={`transition-all duration-300 bg-gray-50 dark:bg-[#0a0a0a] ${
+          className={`transition-all duration-300 bg-gray-50 ${
             isAddressesPage 
               ? '' // No margin for addresses page (full screen)
               : sidebarOpen ? 'lg:ml-60' : 'lg:ml-20'
           }`}
+          style={{ backgroundColor: '#f9fafb' }}
           data-addresses-page={isAddressesPage ? "true" : undefined}
-          data-hide-header-on-mobile={!isDesktop && (isMerchantsPage || isMerchantPage || isResultsPage) ? "true" : undefined}
+          data-hide-header-on-mobile={!isDesktop && (isNearbyPage || isNewlyUpdatedPage || isMerchantPage || isResultsPage) ? "true" : undefined}
         >
-          <div className="min-h-full bg-gray-50 dark:bg-[#0a0a0a]">
+          <div className="min-h-full bg-gray-50" style={{ backgroundColor: '#f9fafb' }}>
             {children}
           </div>
         </main>

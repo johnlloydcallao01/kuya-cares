@@ -3,22 +3,12 @@
 import React, { useEffect, useState, use, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from '@/components/ui/ImageWrapper';
-import { toast } from 'react-hot-toast';
 import { OrderDetailSkeleton } from '@/components/skeletons/OrdersSkeleton';
 import OrderHelpModal from '@/components/modals/OrderHelpModal';
 import OrderHeader from '@/components/orders/OrderHeader';
-import RateOrderModal from '@/components/orders/RateOrderModal';
-import { useCart } from '@/contexts/CartContext';
-import { getCurrentUserIdFromStorage } from '@/lib/client-services/wishlist-service';
-import {
-  fetchOrderHead,
-  resolveCustomerId,
-  submitOrderReview,
-} from '@/lib/client-services/order-service';
-import { formatOrderDateTime, orderNumberOf } from '@/types/order';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
-const API_KEY = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY || '';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_KEY = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY || '1331d981-b6b7-4ff5-aab6-b9ddbb0c63ae';
 
 type OrderStatus =
   | 'pending'
@@ -37,8 +27,6 @@ interface OrderItem {
   options: { name: string; price: number }[];
   totalPrice: number;
   image: string;
-  productId?: string | number | null;
-  merchantProductId?: string | number | null;
 }
 
 interface OrderDetail {
@@ -48,7 +36,6 @@ interface OrderDetail {
   status: OrderStatus;
   restaurantName: string;
   merchantLogo?: string | null;
-  merchantId?: string | number | null;
   fulfillmentType: 'delivery' | 'pickup';
   items: OrderItem[];
   subtotal: number;
@@ -101,13 +88,7 @@ export default function OrderDetailPage({ params }: PageProps) {
   const router = useRouter();
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
-  const [reordering, setReordering] = useState(false);
-  const [rateOpen, setRateOpen] = useState(false);
-  const [rateSubmitting, setRateSubmitting] = useState(false);
-  const { addToCart } = useCart();
 
   const [isDragging, setIsDragging] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
@@ -129,40 +110,30 @@ export default function OrderDetailPage({ params }: PageProps) {
     let active = true;
 
     const fetchOrder = async () => {
-      if (active) {
-        setLoading(true);
-        setLoadError(null);
-      }
       try {
         const headers = {
           Authorization: `users API-Key ${API_KEY}`,
           'Content-Type': 'application/json',
         };
 
-        // Parallel fan-out (§4): items + transaction only need orderId, not
-        // the order doc — the old code awaited all three sequentially (+2 RTT).
-        // The order head is shared + 60s-cached with the tracking screen.
-        const [data, itemsData, transData] = await Promise.all([
-          fetchOrderHead(orderId).then((d) => {
-            if (!d) throw new Error('404');
-            return d;
-          }),
-          fetch(`${API_URL}/order-items?where[order][equals]=${orderId}&depth=2`, {
-            headers,
-            cache: 'no-store',
-          }).then((r) => {
-            if (!r.ok) throw new Error(`items ${r.status}`);
-            return r.json();
-          }),
-          fetch(`${API_URL}/transactions?where[order][equals]=${orderId}&depth=0`, {
-            headers,
-            cache: 'no-store',
-          }).then((r) => {
-            if (!r.ok) throw new Error(`tx ${r.status}`);
-            return r.json();
-          }),
-        ]);
+        const res = await fetch(`${API_URL}/orders/${orderId}?depth=3`, {
+          headers,
+        });
+
+        if (!res.ok) {
+          throw new Error(String(res.status));
+        }
+
+        const data = await res.json();
+
+        // Fetch Order Items
+        const itemsRes = await fetch(`${API_URL}/order-items?where[order][equals]=${orderId}&depth=2`, { headers });
+        const itemsData = await itemsRes.json();
         const orderItems = itemsData.docs || [];
+
+        // Fetch Transaction
+        const transRes = await fetch(`${API_URL}/transactions?where[order][equals]=${orderId}&depth=0`, { headers });
+        const transData = await transRes.json();
         const transaction = transData.docs?.[0];
 
         let merchantLogo: string | null = null;
@@ -179,16 +150,6 @@ export default function OrderDetailPage({ params }: PageProps) {
 
         const mappedItems: OrderItem[] = orderItems.map((item: any) => {
              const product = item.product;
-             const mp = item.merchant_product;
-             const idOf = (v: unknown): string | number | null => {
-               if (v == null) return null;
-               if (typeof v === 'string' || typeof v === 'number') return v;
-               if (typeof v === 'object' && v !== null && 'id' in v) {
-                 const id = (v as { id: unknown }).id;
-                 if (typeof id === 'string' || typeof id === 'number') return id;
-               }
-               return null;
-             };
              let imageUrl: string | null = null;
              
              if (product && typeof product === 'object') {
@@ -221,19 +182,27 @@ export default function OrderDetailPage({ params }: PageProps) {
                  price: item.price_at_purchase,
                  options: item.options_snapshot || [],
                  totalPrice: item.total_price,
-                 image: finalImage,
-                 productId: idOf(product) ?? idOf(item.product),
-                 merchantProductId: idOf(mp) ?? idOf(item.merchant_product),
+                 image: finalImage
              };
         });
 
+        const placedAt = data.placed_at ? new Date(data.placed_at) : null;
+
         const mapped: OrderDetail = {
           id: String(data.id),
-          orderNumber: orderNumberOf(data.id),
-          placedAt: data.placed_at ? formatOrderDateTime(data.placed_at) : '',
+          orderNumber: `#${String(data.id).padStart(5, '0')}`,
+          placedAt: placedAt
+            ? placedAt.toLocaleString(undefined, {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })
+            : '',
           status: data.status as OrderStatus,
           restaurantName: (() => {
-            let name = 'Unknown Merchant';
+            let name = 'Unknown Restaurant';
             const merchant = data.merchant;
             if (merchant && typeof merchant === 'object') {
               if (merchant.outletName && merchant.outletName.trim() !== '') {
@@ -249,13 +218,6 @@ export default function OrderDetailPage({ params }: PageProps) {
             return name;
           })(),
           merchantLogo,
-          merchantId: (() => {
-            const m = data.merchant as any;
-            if (m == null) return null;
-            if (typeof m === 'string' || typeof m === 'number') return m;
-            if (typeof m.id === 'string' || typeof m.id === 'number') return m.id;
-            return null;
-          })(),
           fulfillmentType: data.fulfillment_type === 'pickup' ? 'pickup' : 'delivery',
           items: mappedItems,
           subtotal: data.subtotal,
@@ -267,17 +229,10 @@ export default function OrderDetailPage({ params }: PageProps) {
 
         if (active) {
           setOrder(mapped);
-          setLoadError(null);
         }
-      } catch (err: any) {
+      } catch (err) {
         if (active) {
           setOrder(null);
-          const msg = String(err?.message ?? '');
-          setLoadError(
-            msg.includes('404')
-              ? 'Order not found. It may have been removed.'
-              : 'Couldn’t load this order. Check your connection and retry.',
-          );
         }
       } finally {
         if (active) {
@@ -291,7 +246,7 @@ export default function OrderDetailPage({ params }: PageProps) {
     return () => {
       active = false;
     };
-  }, [orderId, reloadKey]);
+  }, [orderId]);
 
   const getMaxTranslate = useCallback(() => {
     if (!timelineContainerRef.current || !timelineInnerRef.current) return 0;
@@ -433,72 +388,15 @@ export default function OrderDetailPage({ params }: PageProps) {
     setIsHelpModalOpen(true);
   };
 
-  const handleReorder = useCallback(async () => {
-    if (!order || order.items.length === 0 || order.merchantId == null) {
-      toast.error('No items to reorder');
-      return;
-    }
-    setReordering(true);
-    try {
-      // Concurrent fan-out (same pattern as the orders list): one slow item
-      // must not serialize the whole cart refill.
-      const results = await Promise.allSettled(
-        order.items.map(async (item) => {
-          if (item.productId == null || item.merchantProductId == null) {
-            throw new Error('missing ids');
-          }
-          await addToCart({
-            merchantId: Number(order.merchantId),
-            productId: Number(item.productId),
-            merchantProductId: Number(item.merchantProductId),
-            quantity: item.quantity,
-            priceAtAdd: item.price,
-          });
-        }),
-      );
-      const added = results.filter((r) => r.status === 'fulfilled').length;
-      if (added > 0) {
-        toast.success(`${added} item${added === 1 ? '' : 's'} added back to cart`);
-        router.push('/carts');
-      } else {
-        toast.error('Could not reorder — items may be unavailable');
-      }
-    } finally {
-      setReordering(false);
-    }
-  }, [order, addToCart, router]);
+  const handleReorder = () => {
+    // TODO: Implement reorder logic
+    console.log('Order again');
+  };
 
-  const handleRateOrder = useCallback(() => {
-    setRateOpen(true);
-  }, []);
-
-  const handleRateSubmit = useCallback(
-    async (rating: number, comment: string) => {
-      if (!order) return;
-      setRateSubmitting(true);
-      try {
-        const userId = getCurrentUserIdFromStorage();
-        if (!userId) throw new Error('Please sign in to rate');
-        const customerId = await resolveCustomerId(userId);
-        if (!customerId) throw new Error('Customer profile not found');
-        if (order.merchantId == null) throw new Error('Merchant not found');
-        await submitOrderReview({
-          orderId: order.id,
-          customerId,
-          merchantId: order.merchantId,
-          rating,
-          comment,
-        });
-        toast.success('Thanks for your rating!');
-        setRateOpen(false);
-      } catch (e: any) {
-        toast.error(e?.message || 'Rating failed');
-      } finally {
-        setRateSubmitting(false);
-      }
-    },
-    [order],
-  );
+  const handleRateOrder = () => {
+    // TODO: Implement rating logic
+    console.log('Rate order');
+  };
 
   useEffect(() => {
     const calculateBounds = () => {
@@ -554,31 +452,8 @@ export default function OrderDetailPage({ params }: PageProps) {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] flex items-center justify-center px-4">
-        <div className="max-w-sm w-full bg-white dark:bg-[#151515] rounded-2xl shadow-sm border border-gray-100 dark:border-[#292929] p-8 text-center">
-          <div className="w-16 h-16 mx-auto mb-4 bg-gray-100 dark:bg-[#202020] rounded-full flex items-center justify-center">
-            <i className="fas fa-receipt text-xl text-gray-400" />
-          </div>
-          <h2 className="text-lg font-extrabold text-gray-900 dark:text-white mb-2">Order unavailable</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
-            {loadError ?? 'Order not found.'}
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => router.push('/orders')}
-              className="flex-1 py-2.5 bg-gray-100 dark:bg-[#292929] rounded-xl text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-[#383838]"
-            >
-              My orders
-            </button>
-            <button
-              onClick={() => setReloadKey((k) => k + 1)}
-              className="flex-1 py-2.5 text-white rounded-xl text-sm font-bold hover:opacity-90"
-              style={{ backgroundColor: '#239459' }}
-            >
-              <i className="fas fa-redo mr-2" />Retry
-            </button>
-          </div>
-        </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500 text-sm">Order not found.</div>
       </div>
     );
   }
@@ -595,7 +470,7 @@ export default function OrderDetailPage({ params }: PageProps) {
   const currentIndex = steps.findIndex((step) => step.id === order.status);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+    <div className="min-h-screen bg-gray-50">
       <OrderHeader
         onBack={() => router.push('/orders')}
         merchantLogo={order.merchantLogo}
@@ -604,7 +479,7 @@ export default function OrderDetailPage({ params }: PageProps) {
         placedAt={order.placedAt}
         orderNumber={order.orderNumber}
       />
-      <div className="bg-white dark:bg-[#111111] border-t border-gray-100 dark:border-[#292929]">
+      <div className="bg-white border-t border-gray-100">
         <div className="w-full px-4 pb-4 pt-3">
           <div
             ref={timelineContainerRef}
@@ -637,7 +512,7 @@ export default function OrderDetailPage({ params }: PageProps) {
                 const isLast = index === steps.length - 1;
                 const circleBase =
                   'w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold';
-                let circleClasses = 'bg-gray-200 dark:bg-[#333333] text-gray-500 dark:text-gray-300';
+                let circleClasses = 'bg-gray-200 text-gray-500';
                 if (isCompleted) {
                   circleClasses = 'bg-green-500 text-white';
                 } else if (isCurrent) {
@@ -645,8 +520,8 @@ export default function OrderDetailPage({ params }: PageProps) {
                 }
 
                 const labelClasses = isCurrent
-                  ? 'text-xs font-semibold text-gray-900 dark:text-white mt-1'
-                  : 'text-xs text-gray-500 dark:text-gray-400 mt-1';
+                  ? 'text-xs font-semibold text-gray-900 mt-1'
+                  : 'text-xs text-gray-500 mt-1';
 
                 return (
                   <div key={step.id} className="flex items-center flex-shrink-0">
@@ -659,7 +534,7 @@ export default function OrderDetailPage({ params }: PageProps) {
                     {!isLast && (
                       <div
                         className={`h-0.5 w-10 sm:w-16 mx-1 ${
-                          isCompleted ? 'bg-green-500' : 'bg-gray-200 dark:bg-[#333333]'
+                          isCompleted ? 'bg-green-500' : 'bg-gray-200'
                         }`}
                       />
                     )}
@@ -671,14 +546,14 @@ export default function OrderDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      <div className="mt-2 bg-white dark:bg-[#111111] border-t border-b border-gray-100 dark:border-[#292929]">
+      <div className="mt-2 bg-white border-t border-b border-gray-100">
         <div className="p-4">
-          <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3">Order Summary</h2>
+          <h2 className="text-sm font-bold text-gray-900 mb-3">Order Summary</h2>
           
           <div className="space-y-4 mb-4">
             {order.items.map((item) => (
               <div key={item.id} className="flex gap-3">
-                <div className="w-12 h-12 flex-shrink-0 rounded-md overflow-hidden bg-gray-100 dark:bg-[#252525]">
+                <div className="w-12 h-12 flex-shrink-0 rounded-md overflow-hidden bg-gray-100">
                   <Image
                     src={item.image}
                     alt={item.name}
@@ -690,48 +565,48 @@ export default function OrderDetailPage({ params }: PageProps) {
                 <div className="flex-1">
                   <div className="flex justify-between items-start">
                      <div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        <p className="text-sm font-medium text-gray-900">
                           <span className="font-bold mr-1">{item.quantity}x</span>
                           {item.name}
                         </p>
                         {item.options.length > 0 && (
-                            <ul className="text-xs text-gray-500 dark:text-gray-400 mt-1 space-y-0.5">
+                            <ul className="text-xs text-gray-500 mt-1 space-y-0.5">
                                 {item.options.map((opt, i) => (
                                     <li key={i}>+ {opt.name} (₱{opt.price})</li>
                                 ))}
                             </ul>
                         )}
                      </div>
-                     <p className="text-sm font-medium text-gray-900 dark:text-gray-100">₱{item.totalPrice.toFixed(2)}</p>
+                     <p className="text-sm font-medium text-gray-900">₱{item.totalPrice.toFixed(2)}</p>
                   </div>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="border-t border-dashed border-gray-200 dark:border-[#383838] pt-3 space-y-2">
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-300">
+          <div className="border-t border-dashed border-gray-200 pt-3 space-y-2">
+            <div className="flex justify-between text-sm text-gray-600">
               <span>Subtotal</span>
               <span>₱{order.subtotal.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-300">
+            <div className="flex justify-between text-sm text-gray-600">
               <span>Delivery Fee</span>
               <span>₱{order.deliveryFee.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-300">
+            <div className="flex justify-between text-sm text-gray-600">
               <span>Service Fee</span>
               <span>₱{order.platformFee.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-base font-bold text-gray-900 dark:text-white pt-2 border-t border-gray-100 dark:border-[#383838] mt-2">
+            <div className="flex justify-between text-base font-bold text-gray-900 pt-2 border-t border-gray-100 mt-2">
               <span>Total</span>
               <span>₱{order.total.toFixed(2)}</span>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-gray-100 dark:border-[#383838]">
+          <div className="mt-4 pt-3 border-t border-gray-100">
              <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-600 dark:text-gray-300">Payment Method</span>
-                <span className="text-sm font-medium text-gray-900 dark:text-gray-100 capitalize">
+                <span className="text-sm text-gray-600">Payment Method</span>
+                <span className="text-sm font-medium text-gray-900 capitalize">
                     {order.paymentMethod?.replace(/_/g, ' ') || 'Cash'}
                 </span>
              </div>
@@ -739,9 +614,9 @@ export default function OrderDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      <div className="mt-2 bg-white dark:bg-[#111111] border-t border-b border-gray-100 dark:border-[#292929] mb-20">
+      <div className="mt-2 bg-white border-t border-b border-gray-100 mb-20">
         <div className="p-4">
-          <h2 className="text-sm font-bold text-gray-900 dark:text-white mb-3">Actions</h2>
+          <h2 className="text-sm font-bold text-gray-900 mb-3">Actions</h2>
           <div className="flex flex-col gap-3">
             <button
               onClick={handleTrackOrder}
@@ -752,7 +627,7 @@ export default function OrderDetailPage({ params }: PageProps) {
             </button>
             <button
               onClick={handleGetHelp}
-              className="w-full py-3 px-4 bg-gray-100 dark:bg-[#292929] hover:bg-gray-200 dark:hover:bg-[#383838] text-gray-700 dark:text-gray-200 font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
             >
               <i className="fas fa-question-circle"></i>
               Get help about this order
@@ -760,21 +635,16 @@ export default function OrderDetailPage({ params }: PageProps) {
             {['delivered', 'cancelled'].includes(order.status) && (
               <button
                 onClick={handleReorder}
-                disabled={reordering}
-                className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                className="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
               >
-                {reordering ? (
-                  <i className="fas fa-spinner fa-spin" />
-                ) : (
-                  <i className="fas fa-redo" />
-                )}
-                {reordering ? 'Adding to cart…' : 'Order Again'}
+                <i className="fas fa-redo"></i>
+                Order Again
               </button>
             )}
             {order.status === 'delivered' && (
               <button
                 onClick={handleRateOrder}
-                className="w-full py-3 px-4 bg-gray-100 dark:bg-[#292929] hover:bg-gray-200 dark:hover:bg-[#383838] text-gray-700 dark:text-gray-200 font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors flex items-center justify-center gap-2"
               >
                 <i className="fas fa-star"></i>
                 Rate this order
@@ -789,17 +659,6 @@ export default function OrderDetailPage({ params }: PageProps) {
           isOpen={isHelpModalOpen}
           onClose={() => setIsHelpModalOpen(false)}
           orderId={order.id}
-        />
-      )}
-
-      {rateOpen && order && (
-        <RateOrderModal
-          isOpen
-          restaurantName={order.restaurantName}
-          orderNumber={order.orderNumber}
-          submitting={rateSubmitting}
-          onClose={() => setRateOpen(false)}
-          onSubmit={handleRateSubmit}
         />
       )}
     </div>

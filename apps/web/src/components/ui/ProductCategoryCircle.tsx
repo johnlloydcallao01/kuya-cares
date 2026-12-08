@@ -1,5 +1,4 @@
 import React from 'react';
-import Image from '@/components/ui/ImageWrapper';
 import type { ProductCategory } from '@/server';
 
 // Component props interface
@@ -21,11 +20,7 @@ export function ProductCategoryCircle({
   active = false, 
   onClick 
 }: ProductCategoryCircleProps) {
-  const isUncategorized =
-    (category.slug || '').toLowerCase() === 'uncategorized' ||
-    String((category as any).id || '').toLowerCase() === 'uncategorized' ||
-    (category.name || '').toLowerCase() === 'uncategorized';
-
+  
   return (
     <div 
       className="flex flex-col items-center space-y-2 cursor-pointer group"
@@ -39,20 +34,12 @@ export function ProductCategoryCircle({
         }`}
       >
         {category.media?.icon && (category.media.icon.cloudinaryURL || category.media.icon.url) ? (
-          <Image
-            src={category.media.icon.cloudinaryURL || category.media.icon.url || ''}
-            alt={category.media.icon.alt || category.name}
-            fill
-            sizes="(max-width: 1500px) 64px, 80px"
-            className="absolute inset-0 w-full h-full object-cover rounded-full"
-          />
-        ) : isUncategorized ? (
-          <div
-            className="absolute inset-0 w-full h-full rounded-full flex items-center justify-center bg-gray-200"
-            aria-hidden="true"
-          >
-            <i className="fas fa-store text-gray-500 text-2xl min-[1500px]:text-3xl"></i>
-          </div>
+           
+          <img
+             src={category.media.icon.cloudinaryURL || category.media.icon.url}
+             alt={category.media.icon.alt || category.name}
+             className="absolute inset-0 w-full h-full object-cover rounded-full"
+           />
         ) : (
           <div className="w-8 h-8 min-[1500px]:w-10 min-[1500px]:h-10 bg-gray-300 rounded-full flex items-center justify-center">
             <span className="text-gray-600 text-xs font-medium">

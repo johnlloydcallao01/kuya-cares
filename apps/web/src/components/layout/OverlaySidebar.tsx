@@ -106,10 +106,26 @@ export function OverlaySidebar({ isOpen, onClose }: OverlaySidebarProps) {
               onClick={onClose}
             />
             <SidebarItem
+              icon="coupon"
+              label="Coupons"
+              href="/coupons"
+              active={pathname === '/coupons'}
+              collapsed={false}
+              onClick={onClose}
+            />
+            <SidebarItem
               icon="points"
               label="Points"
               href="/points"
               active={pathname === '/points'}
+              collapsed={false}
+              onClick={onClose}
+            />
+            <SidebarItem
+              icon="invite"
+              label="Invite Friends"
+              href="/invite-friends"
+              active={pathname === '/invite-friends'}
               collapsed={false}
               onClick={onClose}
             />
@@ -152,13 +168,6 @@ export function OverlaySidebar({ isOpen, onClose }: OverlaySidebarProps) {
                 href="/wallets" 
                 onClick={onClose}
               />
-            </div>
-
-            <hr className="my-3 border-gray-200" />
-
-            {/* General section */}
-            <div className="space-y-1">
-              <div className="px-3 py-2 text-sm font-medium text-gray-900">General</div>
               <SidebarItem 
                 icon="settings" 
                 label="Settings" 
@@ -167,9 +176,22 @@ export function OverlaySidebar({ isOpen, onClose }: OverlaySidebarProps) {
                 href="/settings" 
                 onClick={onClose}
               />
+            </div>
+
+            <hr className="my-3 border-gray-200" />
+
+            {/* General section */}
+            <div className="space-y-1">
+              <div className="px-3 py-2 text-sm font-medium text-gray-900">General</div>
+              <SidebarItem
+                icon="help"
+                label="Help Center"
+                href="/help"
+                active={pathname === '/help'}
+              />
               <SidebarItem
                 icon="terms"
-                label="General Terms and Conditions"
+                label="Terms and Conditions"
                 href="/terms"
                 active={pathname === '/terms'}
               />
@@ -178,18 +200,6 @@ export function OverlaySidebar({ isOpen, onClose }: OverlaySidebarProps) {
                 label="Privacy Policy"
                 href="/privacy"
                 active={pathname === '/privacy'}
-              />
-              <SidebarItem
-                icon="cookie"
-                label="Cookie Policy"
-                href="/cookies"
-                active={pathname === '/cookies'}
-              />
-              <SidebarItem
-                icon="help"
-                label="Support"
-                href="/support"
-                active={pathname === '/support'}
               />
               <SidebarItem
                 icon="logout"

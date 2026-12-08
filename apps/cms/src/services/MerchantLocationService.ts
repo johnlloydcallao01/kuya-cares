@@ -89,7 +89,7 @@ export class MerchantLocationService {
       throw new Error('Address not found')
     }
 
-    if (address.latitude == null || address.longitude == null) {
+    if (!address.latitude || !address.longitude) {
       throw new Error('Address missing coordinates')
     }
 
@@ -114,17 +114,10 @@ export class MerchantLocationService {
     }
 
     const parsedCategoryId = categoryId ? parseInt(String(categoryId), 10) : undefined
-    const result = await this.geospatialService.findMerchantsByCoveragePostGIS({
+    const result = await this.geospatialService.findMerchantsWithinRadiusPostGIS({
       latitude: lat,
       longitude: lng,
-      address: {
-        country: address.country,
-        administrative_area_level_1: address.administrative_area_level_1,
-        administrative_area_level_2: address.administrative_area_level_2,
-        locality: address.locality,
-        barangay: address.barangay,
-        postal_code: address.postal_code,
-      },
+      radiusMeters: 50000,
       limit: 50,
       offset: 0,
       categoryId: typeof parsedCategoryId === 'number' && !isNaN(parsedCategoryId) ? parsedCategoryId : undefined

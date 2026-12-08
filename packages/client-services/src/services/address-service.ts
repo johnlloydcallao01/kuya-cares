@@ -67,7 +67,7 @@ export class AddressService {
   private static readonly API_BASE = 
     process.env.NEXT_PUBLIC_API_URL || 
     process.env.EXPO_PUBLIC_API_URL || 
-    'https://cms.kuyacares.com/api';
+    'https://cms.tap2goph.com/api';
 
   private static readonly COLLECTION_SLUG = 'addresses';
 
@@ -240,48 +240,38 @@ export class AddressService {
   static async getUserAddresses(userId: string | number, token?: string, useCache: boolean = true): Promise<AddressResponse> {
     try {
       if (useCache) {
-        const cached = this.getCachedAddresses(userId);
+        const cached = this.getCachedAddresses();
         if (cached) return { success: true, addresses: cached };
       }
 
-      // Singleflight (§docs/performance.md herd): concurrent mounts for the
-      // same user share one list fetch instead of N identical requests.
-      const result = await dataCache.dedupe<{ docs: any[]; totalDocs: number }>(
-        `inflight:addresses-list-${userId}`,
-        async () => {
-          const response = await fetch(`${this.API_BASE}/${this.COLLECTION_SLUG}?where[user][equals]=${userId}&sort=-createdAt`, {
-            method: 'GET',
-            headers: this.getHeaders(token),
-          });
+      const response = await fetch(`${this.API_BASE}/${this.COLLECTION_SLUG}?where[user][equals]=${userId}&sort=-createdAt`, {
+        method: 'GET',
+        headers: this.getHeaders(token),
+      });
 
-          if (!response.ok) {
-            throw new Error('No addresses found');
-          }
+      const data = await response.json();
 
-          const data = await response.json();
-          return { docs: data.docs || [], totalDocs: data.totalDocs ?? (data.docs || []).length };
-        },
-      ).catch(() => null);
-
-      if (!result) {
-        return { success: false, message: 'No addresses found' };
+      if (!response.ok) {
+        throw new Error(data.message || data.errors?.[0]?.message || 'Failed to fetch addresses');
       }
 
-      this.updateCache(result.docs, userId);
+      const addresses = data.docs || [];
+      this.updateCache(addresses);
 
       return {
         success: true,
-        addresses: result.docs,
-        total: result.totalDocs
+        addresses,
+        total: data.totalDocs
       };
     } catch (error) {
-
+      console.error('Error fetching addresses:', error);
+      
       if (error instanceof Error && (
-        error.message.includes('fetch') ||
-        error.message.includes('network') ||
+        error.message.includes('fetch') || 
+        error.message.includes('network') || 
         error.message.includes('Server error')
       )) {
-        const cachedAddresses = this.getCachedAddresses(userId);
+        const cachedAddresses = this.getCachedAddresses();
         if (cachedAddresses) {
           console.log('🔄 Using cached addresses as fallback due to network error');
           return { success: true, addresses: cachedAddresses };
@@ -408,26 +398,20 @@ export class AddressService {
         }
       }
 
-      // Singleflight: header + location modal + checkout mount together and
-      // each resolves the active address on the same tick.
-      return await dataCache.dedupe<AddressResponse>(
-        `inflight:active-address-${userId}`,
-        async () => {
-          const rechecked = useCache ? this.getCachedActiveAddress(userId) : null;
-          if (rechecked) return { success: true, address: rechecked };
-      // 1. Fetch customer for this user - may not exist yet for new/browsing users (Shopee/Lazada-style, not an error)
+      // 1. Fetch customer for this user
       const customerRes = await fetch(`${this.API_BASE}/customers?where[user][equals]=${userId}&depth=1`, {
         ...this.getFetchOptions('GET'),
         headers: this.getHeaders(token),
       });
 
+      const customerData = await customerRes.json();
+      
       if (!customerRes.ok) {
-        return { success: false, message: 'Customer profile not found' };
+        throw new Error('Failed to fetch customer profile');
       }
 
-      const customerData = await customerRes.json();
       const customer = customerData.docs?.[0];
-
+      
       if (!customer) {
         // No customer profile yet
         return { success: false, message: 'Customer profile not found' };
@@ -443,22 +427,20 @@ export class AddressService {
       } else if (customer.activeAddress) {
         // If it's just an ID (shouldn't be with depth=1, but safety check)
          // Fetch the address details
-          const addressRes = await fetch(`${this.API_BASE}/${this.COLLECTION_SLUG}/${customer.activeAddress}`, {
-            ...this.getFetchOptions('GET'),
-            headers: this.getHeaders(token)
-          });
-          const addressData = await addressRes.json();
-          if (addressRes.ok) {
-            this.updateActiveAddressInCache(userId, addressData);
-            return { success: true, address: addressData };
-          }
+         const addressRes = await fetch(`${this.API_BASE}/${this.COLLECTION_SLUG}/${customer.activeAddress}`, {
+           ...this.getFetchOptions('GET'),
+           headers: this.getHeaders(token)
+         });
+         const addressData = await addressRes.json();
+         if (addressRes.ok) {
+           this.updateActiveAddressInCache(userId, addressData);
+           return { success: true, address: addressData };
+         }
       }
 
       return { success: false, message: 'No active address set' };
-        },
-      );
     } catch (error) {
-      // Active address is optional for browsing - silently return without console error (Shopee/Lazada-style)
+      console.error('Error fetching active address:', error);
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'
@@ -540,33 +522,15 @@ export class AddressService {
   }
 
   // === Cache Helpers ===
-  // List entries are keyed PER USER (§docs/performance.md §24 keys-carry-
-  // params): the old global 'addresses' key served user A's rows to user B
-  // on shared devices. Callers without an id fall back to the legacy key.
 
-  private static listKey(userId?: string | number | null): string {
-    return userId == null
-      ? (CACHE_KEYS.ADDRESSES as string)
-      : `${CACHE_KEYS.ADDRESSES}-${userId}`;
+  private static isCacheValid(timestamp: number): boolean {
+    return Date.now() - timestamp < (CACHE_TTL.ADDRESSES * 60 * 1000);
   }
 
-  private static isCacheValid(timestamp: number, ttlMinutes: number = CACHE_TTL.ADDRESSES): boolean {
-    return Date.now() - timestamp < ttlMinutes * 60 * 1000;
-  }
-
-  static getCachedAddresses(userId?: string | number | null): any[] | null {
-    const cached = dataCache.get<{ addresses: any[], timestamp: number }>(this.listKey(userId));
+  static getCachedAddresses(): any[] | null {
+    const cached = dataCache.get<{ addresses: any[], timestamp: number }>(CACHE_KEYS.ADDRESSES);
     if (cached && this.isCacheValid(cached.timestamp)) {
       return cached.addresses;
-    }
-    // One-shot legacy migration: a global entry written before per-user
-    // keys existed is readable once, then dropped so it can never leak.
-    if (userId != null) {
-      const legacy = dataCache.get<{ addresses: any[], timestamp: number }>(CACHE_KEYS.ADDRESSES as string);
-      if (legacy && this.isCacheValid(legacy.timestamp)) {
-        dataCache.delete(CACHE_KEYS.ADDRESSES as string);
-        return legacy.addresses;
-      }
     }
     return null;
   }
@@ -574,16 +538,14 @@ export class AddressService {
   static getCachedActiveAddress(userId: string | number): any | null {
     const cacheKey = CACHE_KEYS.ACTIVE_ADDRESS(userId);
     const cached = dataCache.get<{ address: any; timestamp: number }>(cacheKey);
-    // ACTIVE_ADDRESS TTL (10m) — the old code validated with ADDRESSES (5m),
-    // expiring active rows early and refetching every 5 minutes.
-    if (cached && this.isCacheValid(cached.timestamp, CACHE_TTL.ACTIVE_ADDRESS)) {
+    if (cached && this.isCacheValid(cached.timestamp)) {
       return cached.address;
     }
     return null;
   }
 
   static updateCache(addresses: any[], userId?: string | number): void {
-    dataCache.set(this.listKey(userId), {
+    dataCache.set(CACHE_KEYS.ADDRESSES, {
       addresses,
       timestamp: Date.now(),
       userId
@@ -591,7 +553,7 @@ export class AddressService {
   }
 
   static updateCacheOptimized(newAddress: any, userId?: string | number): void {
-    const cached = dataCache.get<{ addresses: any[], timestamp: number, userId?: string | number }>(this.listKey(userId));
+    const cached = dataCache.get<{ addresses: any[], timestamp: number, userId?: string | number }>(CACHE_KEYS.ADDRESSES);
     if (cached && this.isCacheValid(cached.timestamp)) {
       if (newAddress && newAddress.formatted_address && newAddress.id) {
         const updatedAddresses = [...cached.addresses, newAddress];
@@ -603,32 +565,21 @@ export class AddressService {
   }
 
   static clearCache(): void {
-    const { keys } = dataCache.getStats();
-    for (const key of keys) {
-      if (key === CACHE_KEYS.ADDRESSES || key.startsWith(`${CACHE_KEYS.ADDRESSES}-`) || key.startsWith('active-address-')) {
+    dataCache.delete(CACHE_KEYS.ADDRESSES);
+    // Clear all active address caches
+    const cacheKeys = Array.from((dataCache as any).cache.keys()) as string[];
+    cacheKeys.forEach(key => {
+      if (key.startsWith('active-address-')) {
         dataCache.delete(key);
       }
-    }
+    });
   }
 
   static removeAddressFromCache(addressId: string): void {
-    const { keys } = dataCache.getStats();
-    for (const key of keys) {
-      if (key === CACHE_KEYS.ADDRESSES || key.startsWith(`${CACHE_KEYS.ADDRESSES}-`)) {
-        const cached = dataCache.get<{ addresses: any[], timestamp: number, userId?: string | number }>(key);
-        if (cached && this.isCacheValid(cached.timestamp)) {
-          const updated = cached.addresses.filter(a => String(a.id) !== String(addressId));
-          dataCache.set(key, { addresses: updated, timestamp: cached.timestamp, userId: cached.userId }, CACHE_TTL.ADDRESSES);
-        }
-      }
-      // Bust stale ACTIVE: deleting the active address left
-      // active-address-* pointing at a dead row.
-      if (key.startsWith('active-address-')) {
-        const cached = dataCache.get<{ address: any; timestamp: number }>(key);
-        if (cached && String(cached.address?.id) === String(addressId)) {
-          dataCache.delete(key);
-        }
-      }
+    const cached = dataCache.get<{ addresses: any[], timestamp: number, userId?: string | number }>(CACHE_KEYS.ADDRESSES);
+    if (cached && this.isCacheValid(cached.timestamp)) {
+      const updated = cached.addresses.filter(a => a.id !== addressId);
+      this.updateCache(updated, cached.userId);
     }
   }
 

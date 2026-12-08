@@ -5,7 +5,7 @@
 
 // Simple, direct environment access - no complex validation that breaks
 export const env = {
-  NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || 'Kuya Cares Admin Dashboard',
+  NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || 'tap2go Admin Dashboard',
   NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION || '1.0.0',
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
 
@@ -20,7 +20,7 @@ export const env = {
   NEXT_PUBLIC_SHOW_DEV_TOOLS: process.env.NEXT_PUBLIC_SHOW_DEV_TOOLS === 'true',
 
   // API Configuration (consistent with apps/web)
-  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api',
+  NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api',
 };
 
 // Export commonly used environment variables for easy access

@@ -17,9 +17,6 @@ export type PayoutRow = {
   gross: number;
   platformFees: number;
   deliveryFees: number;
-  commissionFees: number;
-  commissionTransactionFees: number;
-  manualAdjustments: number;
   net: number;
   refunded: number;
   avgOrder: number;
@@ -29,11 +26,8 @@ export type PayoutRow = {
 export type Summary = {
   totalGross: number;
   totalNet: number;
-  totalManualAdjustments: number;
   totalPlatformFees: number;
   totalDeliveryFees: number;
-  totalCommissionFees: number;
-  totalCommissionTransactionFees: number;
   totalRefunded: number;
   totalOrders: number;
   totalVendors: number;

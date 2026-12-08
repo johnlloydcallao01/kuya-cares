@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { authenticateVendorOrMember } from '@/utils/mediaLibrary'
+import { authenticateVendor } from '@/utils/mediaLibrary'
 
 const VALID_STATUSES = new Set(['open', 'closed', 'busy', 'temp_closed', 'maintenance'])
 
@@ -15,7 +15,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   try {
     const { id } = await params
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     let body: Record<string, any>
@@ -35,12 +35,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const vendorRes = await payload.find({
       collection: 'vendors',
       where: { user: { equals: authUser.id } },
-      limit: 1000,
+      limit: 1,
       depth: 0,
       overrideAccess: true,
     })
-    const vendors = vendorRes.docs
-    if (!vendors.length) return NextResponse.json({ error: 'Vendor profile not found' }, { status: 404 })
+    const vendor = vendorRes.docs[0]
+    if (!vendor) return NextResponse.json({ error: 'Vendor profile not found' }, { status: 404 })
 
     const merchant = await payload.findByID({
       collection: 'merchants',
@@ -51,23 +51,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (!merchant) return NextResponse.json({ error: 'Outlet not found' }, { status: 404 })
 
     const merchantVendorId = typeof merchant.vendor === 'object' ? (merchant.vendor as any).id : merchant.vendor
-    const vendor = vendors.find((item) => String(item.id) === String(merchantVendorId))
-    if (!vendor) {
+    if (String(merchantVendorId) !== String(vendor.id)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-
-    // Membership gate (membership.md §5): early 402 when enabling only. Going-offline always allowed.
-    try {
-      const enabling = operationalStatus === 'open' || isAcceptingOrders === true || isActive === true
-      if (enabling) {
-        const { requireActiveMembership } = await import('@/utils/membershipGuard')
-        await requireActiveMembership(payload, String(vendor.id), { fn: 'vendor/outlets/[id]/status PATCH' })
-      }
-    } catch (e: any) {
-      if (e?.status === 402 || e?.statusCode === 402 || e?.code === 'MEMBERSHIP_REQUIRED') {
-        const d = (typeof e?.toJSON === 'function' ? e.toJSON() : (e?.data ?? {})) as Record<string, any>
-        return NextResponse.json({ error: 'Active membership required to sell', code: d.code ?? 'MEMBERSHIP_REQUIRED', vendorId: String(vendor.id), subscriptionStatus: d.subscriptionStatus ?? 'none', requiredPlan: d.requiredPlan ?? 'Basic', status: 402 }, { status: 402 })
-      }
     }
 
     const patch: Record<string, any> = {}

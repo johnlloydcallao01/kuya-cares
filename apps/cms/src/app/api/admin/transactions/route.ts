@@ -147,11 +147,10 @@ function sanitizeTransactionDoc(raw: Record<string, any>): Record<string, any> {
     currency: str(raw.currency, 'PHP') || 'PHP',
     status,
     paid_at: raw.paid_at ? String(raw.paid_at) : null,
-    refunded_amount: num(raw.refunded_amount, 0),
     createdAt: String(raw.createdAt ?? ''),
     updatedAt: String(raw.updatedAt ?? ''),
     order: sanitizeOrderBrief(raw.order),
-    isPaid: status === 'paid' || status === 'partially_refunded',
+    isPaid: status === 'paid',
   }
 }
 
@@ -166,7 +165,7 @@ function badRequest(message: string, details?: unknown) {
   return NextResponse.json({ error: message, details }, { status: 400 })
 }
 
-const STATUS_SET = new Set(['pending', 'paid', 'partially_refunded', 'failed', 'refunded'])
+const STATUS_SET = new Set(['pending', 'paid', 'failed', 'refunded'])
 const ALLOWED_SORT = new Set([
   '-paid_at',
   'paid_at',
@@ -272,7 +271,7 @@ export async function GET(request: NextRequest) {
     const totalAll = typeof (statsAll as any).totalDocs === 'number' ? (statsAll as any).totalDocs : statsDocs.length
     const filteredTotal = typeof paginated.totalDocs === 'number' ? paginated.totalDocs : docs.length
 
-    const statusBreakdown: Record<string, number> = { pending: 0, paid: 0, partially_refunded: 0, failed: 0, refunded: 0 }
+    const statusBreakdown: Record<string, number> = { pending: 0, paid: 0, failed: 0, refunded: 0 }
     const paymentMethodBreakdown: Record<string, number> = {}
     let totalRevenue = 0
     let totalRefunded = 0
@@ -293,15 +292,13 @@ export async function GET(request: NextRequest) {
       paymentMethodBreakdown[pm] = (paymentMethodBreakdown[pm] || 0) + 1
 
       const amt = num(t.amount, 0)
-      if (st === 'paid' || st === 'partially_refunded') {
+      if (st === 'paid') {
         totalRevenue += amt
         paidCount++
-      }
-      if (st === 'refunded' || st === 'partially_refunded') {
-        totalRefunded += num(t.refunded_amount, st === 'refunded' ? amt : 0)
+      } else if (st === 'refunded') {
+        totalRefunded += amt
         refundedCount++
-      }
-      if (st === 'failed') {
+      } else if (st === 'failed') {
         totalFailed += amt
         failedCount++
       } else if (st === 'pending') {

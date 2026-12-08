@@ -1,11 +1,10 @@
 import type { CollectionConfig } from 'payload'
-import { APIError } from 'payload'
 
 export const Products: CollectionConfig = {
   slug: 'products',
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'sku', 'productType', 'approvalStatus', 'basePrice', 'isActive', 'catalogVisibility', 'createdByVendor', 'createdByMerchant'],
+    defaultColumns: ['name', 'sku', 'productType', 'basePrice', 'isActive', 'catalogVisibility', 'createdByVendor', 'createdByMerchant'],
     group: 'Food Delivery',
     description: 'Master product catalog for vendors and merchants',
   },
@@ -18,12 +17,8 @@ export const Products: CollectionConfig = {
         // Vendors need read access so the merchant portal (vendor JWT) can
         // populate product_id.media.primaryImage for merchant-products search
         // (see apps/web-merchant search routes, parity with apps/web-admin).
-        // Members (unified private-marketplace buy+sell) get read-only catalog
-        // visibility; admin supervises. Non-admin catalog reads only expose
-        // products that have passed admin moderation.
-        if (user.role === 'admin') return true
-        if (user.role === 'service' || user.role === 'vendor' || user.role === 'member') {
-          return { approvalStatus: { equals: 'approved' } }
+        if (user.role === 'service' || user.role === 'admin' || user.role === 'vendor') {
+          return true
         }
       }
 
@@ -44,21 +39,6 @@ export const Products: CollectionConfig = {
     },
   },
   fields: [
-    {
-      name: 'approvalStatus',
-      type: 'select',
-      required: true,
-      defaultValue: 'pending',
-      options: [
-        { label: 'Pending', value: 'pending' },
-        { label: 'Approved', value: 'approved' },
-        { label: 'Disapproved', value: 'disapproved' },
-      ],
-      admin: {
-        description: 'Admin-controlled product moderation status. Only approved products are available in the catalog.',
-        position: 'sidebar',
-      },
-    },
     // === OWNERSHIP TRACKING ===
     {
       name: 'createdByVendor',
@@ -182,21 +162,6 @@ export const Products: CollectionConfig = {
         description: 'Base price of the product',
         step: 0.01,
         condition: (data: { productType?: 'simple' | 'variable' | 'grouped' }) => data?.productType === 'simple',
-      },
-    },
-    {
-      name: 'vendorCost',
-      type: 'number',
-      min: 0,
-      access: {
-        read: ({ req: { user } }) => user?.role === 'admin' || user?.role === 'service',
-        create: ({ req: { user } }) => user?.role === 'admin' || user?.role === 'service',
-        update: ({ req: { user } }) => user?.role === 'admin' || user?.role === 'service',
-      },
-      admin: {
-        description:
-          'Private unit purchase/cost price used for vendor-cost commission rules. Captured on each order item at checkout; never exposed to storefront/vendor catalog reads.',
-        step: 0.01,
       },
     },
     {
@@ -340,43 +305,6 @@ export const Products: CollectionConfig = {
       },
     ],
     beforeChange: [
-      async ({ data, originalDoc, req, operation }) => {
-        if (!data) return data
-        if (req.user?.role !== 'admin') {
-          data.approvalStatus =
-            operation === 'create' ? 'pending' : originalDoc?.approvalStatus ?? 'pending'
-        }
-        return data
-      },
-      // Membership enforcement (membership.md §5): block publish without membership.
-      (async ({ data, req, operation }: any) => {
-        try {
-          const d = data as Record<string, any> | undefined
-          const publishing = d?.isActive === true && (d?.catalogVisibility ?? 'visible') !== 'hidden'
-          if (publishing && (operation === 'create' || operation === 'update')) {
-            const payload = (req as any)?.payload
-            let vendorId: string | null = null
-            const cbv = d?.createdByVendor
-            vendorId = cbv == null ? null : typeof cbv === 'object' && cbv !== null && 'id' in (cbv as any) ? String((cbv as any).id) : String(cbv)
-            if (!vendorId && d?.createdByMerchant != null) {
-              const mod0 = await import('@/utils/membershipGuard')
-              vendorId = await mod0.resolveVendorIdFromMerchant(payload, (typeof d.createdByMerchant === 'object' ? (d.createdByMerchant as any).id : d.createdByMerchant) as string)
-            }
-            if (!vendorId && (req as any)?.user?.id != null) {
-              const mod0 = await import('@/utils/membershipGuard')
-              vendorId = await mod0.vendorIdForVendorUser(payload, String((req as any).user.id))
-            }
-            if (vendorId) {
-              const mod = await import('@/utils/membershipGuard')
-              await mod.requireActiveMembership(payload, vendorId, { fn: 'products.beforeChange' })
-            }
-          }
-        } catch (e) {
-          const ee = e as unknown as { status?: number; code?: string }
-          if (ee?.status === 402 || ee?.code === 'MEMBERSHIP_REQUIRED') throw e
-        }
-        return data
-      }) as never,
       async ({ data, req, operation: _operation }) => {
         console.log('🚀 PRODUCTS BEFORECHANGE HOOK TRIGGERED - Operation:', _operation);
         console.log('🚀 User role:', req.user?.role);
@@ -396,7 +324,7 @@ export const Products: CollectionConfig = {
 
         // Set createdByVendor based on the user's role and vendor association
         if (req.user) {
-          if (req.user.role === 'vendor' || req.user.role === 'member') {
+          if (req.user.role === 'vendor') {
             // Only set createdByVendor if it's not already set (for create operations)
             // For update operations, preserve existing createdByVendor unless it's empty
             if (!data.createdByVendor || _operation === 'create') {

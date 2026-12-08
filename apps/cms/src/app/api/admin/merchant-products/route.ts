@@ -1,7 +1,7 @@
 /**
  * @file apps/cms/src/app/api/admin/merchant-products/route.ts
- * @description BFF for /products page — merchant and vendor-scoped product browsing.
- * GET  /api/admin/merchant-products?view=merchant|vendor|all&page=1&limit=10&search=&vendor=&merchant=&productType=&isActive=
+ * @description BFF for /products page — vendor-encapsulated merchant products (FoodPanda style).
+ * GET  /api/admin/merchant-products?page=1&limit=10&search=&vendor=&productType=&isActive=
  * POST /api/admin/merchant-products — create merchant product (assign product to merchant)
  */
 
@@ -22,15 +22,7 @@ function sanitizeVendorBrief(v: unknown) {
   if (!v || typeof v !== 'object') return null
   const o = v as Record<string, any>
   const id = Number(o.id); if (Number.isNaN(id)) return null
-  return {
-    id,
-    businessName: String(o.businessName || ''),
-    legalName: String(o.legalName || ''),
-    verificationStatus: String(o.verificationStatus || 'pending'),
-    businessType: String(o.businessType || 'other'),
-    isActive: o.isActive === true,
-    logo: sanitizeMediaRef(o.logo),
-  }
+  return { id, businessName: String(o.businessName || ''), verificationStatus: String(o.verificationStatus || 'pending'), businessType: String(o.businessType || 'other') }
 }
 function badRequest(m: string, d?: unknown) { return NextResponse.json({ error: m, details: d }, { status: 400 }) }
 
@@ -53,257 +45,11 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1)
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10', 10) || 10))
     const search = searchParams.get('search')?.trim().toLowerCase() || ''
-    const vendorParam = searchParams.get('vendor')
-    const vendorFilter = vendorParam ? Number(vendorParam) : null
+    const vendorFilter = searchParams.get('vendor') ? Number(searchParams.get('vendor')) : null
     const merchantFilter = searchParams.get('merchant') ? Number(searchParams.get('merchant')) : null
     const productTypeFilter = searchParams.get('productType')?.trim().toLowerCase() || ''
     const isActiveParam = searchParams.get('isActive')
     const isActiveFilter = isActiveParam === 'true' ? true : isActiveParam === 'false' ? false : null
-    const requestedView = searchParams.get('view')
-    const view = requestedView === 'all' || requestedView === 'vendor' || requestedView === 'merchant' ? requestedView : 'merchant'
-
-    if (view === 'merchant' && merchantFilter === null) {
-      const where = search
-        ? {
-            or: [
-              { outletName: { contains: search } },
-              { outletCode: { contains: search } },
-              { 'vendor.businessName': { contains: search } },
-              { 'vendor.legalName': { contains: search } },
-            ],
-          }
-        : undefined
-      const [merchantPage, totalVendors, totalMerchants, totalMerchantProducts, activeMerchants] = await Promise.all([
-        payload.find({
-          collection: 'merchants',
-          where,
-          page,
-          limit,
-          sort: 'outletName',
-          depth: 1,
-          overrideAccess: true,
-        } as any),
-        payload.find({ collection: 'vendors', limit: 1, depth: 0, overrideAccess: true } as any),
-        payload.find({ collection: 'merchants', limit: 1, depth: 0, overrideAccess: true } as any),
-        payload.find({ collection: 'merchant-products', limit: 1, depth: 0, overrideAccess: true } as any),
-        payload.find({ collection: 'merchants', where: { isActive: { equals: true } }, limit: 1, depth: 0, overrideAccess: true } as any),
-      ])
-      const pageVendorIds = Array.from(new Set((merchantPage.docs as any[])
-        .map((merchant) => {
-          const vendor = merchant.vendor
-          return vendor && typeof vendor === 'object' ? vendor.id : vendor
-        })
-        .filter((id) => id != null)
-        .map(Number)
-        .filter(Number.isSafeInteger)))
-      const pageVendors = pageVendorIds.length
-        ? await payload.find({
-            collection: 'vendors',
-            where: { id: { in: pageVendorIds } },
-            limit: pageVendorIds.length,
-            depth: 1,
-            overrideAccess: true,
-            pagination: false,
-          } as any)
-        : { docs: [] }
-      const vendorById = new Map((pageVendors.docs as any[]).map((vendor) => [String(vendor.id), vendor]))
-      const merchants = await Promise.all((merchantPage.docs as any[]).map(async (merchant) => {
-        const products = await payload.find({
-          collection: 'merchant-products',
-          where: { merchant_id: { equals: merchant.id } },
-          limit: 1,
-          depth: 0,
-          overrideAccess: true,
-          context: { skipEffectiveModifierPreview: true },
-        } as any)
-        const rawVendor = merchant.vendor
-        const vendorId = rawVendor && typeof rawVendor === 'object' ? rawVendor.id : rawVendor
-        const vendor = vendorById.get(String(vendorId)) || rawVendor
-        return {
-          id: Number(merchant.id),
-          outletName: String(merchant.outletName || ''),
-          outletCode: String(merchant.outletCode || ''),
-          isActive: merchant.isActive === true,
-          isAcceptingOrders: merchant.isAcceptingOrders === true,
-          operationalStatus: String(merchant.operationalStatus || 'open'),
-          vendor: sanitizeVendorBrief(vendor),
-          totalProducts: products.totalDocs ?? 0,
-        }
-      }))
-      const responseBody = {
-        view,
-        merchants,
-        pagination: {
-          page: merchantPage.page || page,
-          limit: merchantPage.limit || limit,
-          totalDocs: merchantPage.totalDocs ?? merchants.length,
-          totalPages: merchantPage.totalPages ?? 1,
-          hasNextPage: merchantPage.hasNextPage ?? false,
-          hasPrevPage: merchantPage.hasPrevPage ?? false,
-        },
-        stats: {
-          totalVendors: totalVendors.totalDocs ?? 0,
-          totalMerchants: totalMerchants.totalDocs ?? 0,
-          totalMerchantProducts: totalMerchantProducts.totalDocs ?? 0,
-          activeMerchants: activeMerchants.totalDocs ?? 0,
-          filteredVendors: totalVendors.totalDocs ?? 0,
-          filteredMerchants: merchantPage.totalDocs ?? merchants.length,
-          totalProducts: totalMerchantProducts.totalDocs ?? 0,
-        },
-        meta: { generatedAt: new Date().toISOString(), search },
-      }
-      await setCached(cacheKey, responseBody, 20)
-      return NextResponse.json(responseBody, { headers: { 'X-MerchantProducts-Cache': 'MISS' } })
-    }
-
-    if (view === 'all' || (view === 'vendor' && vendorFilter !== null) || (view === 'merchant' && merchantFilter !== null)) {
-      if (view === 'vendor' && (!Number.isSafeInteger(vendorFilter) || Number(vendorFilter) <= 0)) {
-        return badRequest('A valid vendor ID is required for vendor-scoped products')
-      }
-      if (view === 'merchant' && (!Number.isSafeInteger(merchantFilter) || Number(merchantFilter) <= 0)) {
-        return badRequest('A valid merchant ID is required for merchant-scoped products')
-      }
-
-      const and: Record<string, unknown>[] = []
-      if (view === 'vendor') and.push({ 'merchant_id.vendor': { equals: vendorFilter } })
-      if (view === 'merchant') and.push({ merchant_id: { equals: merchantFilter } })
-      if (search) {
-        and.push({
-          or: [
-            { 'product_id.name': { contains: search } },
-            { 'product_id.slug': { contains: search } },
-            { 'product_id.sku': { contains: search } },
-            { 'merchant_id.outletName': { contains: search } },
-            { 'merchant_id.outletCode': { contains: search } },
-            { 'merchant_id.vendor.businessName': { contains: search } },
-          ],
-        })
-      }
-      if (productTypeFilter && ['simple', 'variable', 'grouped'].includes(productTypeFilter)) {
-        and.push({ 'product_id.productType': { equals: productTypeFilter } })
-      }
-      if (isActiveFilter !== null) and.push({ is_active: { equals: isActiveFilter } })
-
-      const scopeWhere = and.length ? { and } : undefined
-      const baseScopeWhere = view === 'vendor'
-        ? { 'merchant_id.vendor': { equals: vendorFilter } }
-        : view === 'merchant'
-          ? { merchant_id: { equals: merchantFilter } }
-          : undefined
-      const [assignments, allAssignments, activeAssignments, selectedVendor] = await Promise.all([
-        payload.find({
-          collection: 'merchant-products',
-          where: scopeWhere,
-          page,
-          limit,
-          sort: '-createdAt',
-          depth: 2,
-          overrideAccess: true,
-          context: { skipEffectiveModifierPreview: true },
-        } as any),
-        payload.find({
-          collection: 'merchant-products',
-          where: baseScopeWhere,
-          limit: 1,
-          depth: 0,
-          overrideAccess: true,
-          context: { skipEffectiveModifierPreview: true },
-        } as any),
-        payload.find({
-          collection: 'merchant-products',
-          where: {
-            and: [
-              ...(view === 'vendor' ? [{ 'merchant_id.vendor': { equals: vendorFilter } }] : []),
-              ...(view === 'merchant' ? [{ merchant_id: { equals: merchantFilter } }] : []),
-              { is_active: { equals: true } },
-              { is_available: { equals: true } },
-            ],
-          },
-          limit: 1,
-          depth: 0,
-          overrideAccess: true,
-          context: { skipEffectiveModifierPreview: true },
-        } as any),
-        view === 'vendor'
-          ? payload.find({ collection: 'vendors', where: { id: { equals: Number(vendorFilter) } }, limit: 1, depth: 0, overrideAccess: true } as any)
-          : Promise.resolve(null),
-      ])
-      const selectedVendorDoc: Record<string, any> | null = selectedVendor && 'docs' in selectedVendor
-        ? selectedVendor.docs[0] as Record<string, any> ?? null
-        : null
-      if (view === 'vendor' && !selectedVendorDoc) {
-        return NextResponse.json({ error: 'Vendor not found' }, { status: 404 })
-      }
-
-      const docs = (assignments.docs as any[]).map((assignment) => {
-        const rawProduct = assignment.product_id
-        const product = rawProduct && typeof rawProduct === 'object' ? rawProduct : null
-        const rawMerchant = assignment.merchant_id
-        const merchant = rawMerchant && typeof rawMerchant === 'object' ? rawMerchant : null
-        const rawVendor = merchant?.vendor
-        const vendor = rawVendor && typeof rawVendor === 'object' ? rawVendor : null
-        return {
-          id: Number(assignment.id),
-          merchantProductId: Number(assignment.id),
-          createdAt: String(assignment.createdAt || ''),
-          priceOverride: assignment.price_override == null ? null : Number(assignment.price_override),
-          stockQuantity: assignment.stock_quantity == null ? null : Number(assignment.stock_quantity),
-          isActive: typeof assignment.is_active === 'boolean' ? assignment.is_active : true,
-          isAvailable: typeof assignment.is_available === 'boolean' ? assignment.is_available : true,
-          product: product ? {
-            id: Number(product.id),
-            name: String(product.name || ''),
-            slug: String(product.slug || ''),
-            sku: product.sku ? String(product.sku) : null,
-            productType: String(product.productType || 'simple'),
-            approvalStatus: String(product.approvalStatus || 'pending'),
-            basePrice: product.basePrice == null ? null : Number(product.basePrice),
-            primaryImage: sanitizeMediaRef(product.media?.primaryImage),
-          } : null,
-          merchant: merchant ? {
-            id: Number(merchant.id),
-            outletName: String(merchant.outletName || ''),
-            outletCode: String(merchant.outletCode || ''),
-            isActive: !!merchant.isActive,
-            operationalStatus: String(merchant.operationalStatus || 'open'),
-          } : null,
-          vendor: vendor ? {
-            id: Number(vendor.id),
-            businessName: String(vendor.businessName || ''),
-          } : null,
-        }
-      })
-
-      const responseBody = {
-        view,
-        selectedVendor: selectedVendorDoc ? {
-          id: Number(selectedVendorDoc.id),
-          businessName: String(selectedVendorDoc.businessName || ''),
-          legalName: String(selectedVendorDoc.legalName || ''),
-          businessType: String(selectedVendorDoc.businessType || 'other'),
-          verificationStatus: String(selectedVendorDoc.verificationStatus || 'pending'),
-          isActive: !!selectedVendorDoc.isActive,
-          logo: sanitizeMediaRef(selectedVendorDoc.logo),
-        } : null,
-        docs,
-        pagination: {
-          page: assignments.page || page,
-          limit: assignments.limit || limit,
-          totalDocs: assignments.totalDocs ?? docs.length,
-          totalPages: assignments.totalPages ?? 1,
-          hasNextPage: assignments.hasNextPage ?? false,
-          hasPrevPage: assignments.hasPrevPage ?? false,
-        },
-        allViewStats: {
-          totalAssignments: allAssignments.totalDocs ?? 0,
-          activeAssignments: activeAssignments.totalDocs ?? 0,
-          filteredAssignments: assignments.totalDocs ?? docs.length,
-        },
-        meta: { generatedAt: new Date().toISOString(), search, productType: productTypeFilter || null },
-      }
-      await setCached(cacheKey, responseBody, 20)
-      return NextResponse.json(responseBody, { headers: { 'X-MerchantProducts-Cache': 'MISS' } })
-    }
 
     const isUnfiltered = !search && !vendorFilter && !merchantFilter && !productTypeFilter && isActiveFilter === null
     let totalVendorsCount: number | null = null
@@ -529,7 +275,6 @@ export async function GET(request: NextRequest) {
               slug: String(product.slug || ''),
               sku: product.sku ? String(product.sku) : null,
               productType: String(product.productType || 'simple'),
-              approvalStatus: String(product.approvalStatus || 'pending'),
               basePrice: product.basePrice != null ? Number(product.basePrice) : null,
               primaryImage: prodMedia,
             } : null,

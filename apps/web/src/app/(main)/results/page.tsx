@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import SearchModal from "@/components/search/SearchModal";
 import LocationMerchantCard from "@/components/cards/LocationMerchantCard";
@@ -8,14 +8,9 @@ import {
   getCurrentCustomerId,
   getLocationBasedMerchants,
   getLocationBasedMerchantCategories,
-  getBrowsingMerchants,
-  getBrowsingMerchantCategories,
   type LocationBasedMerchant,
   type MerchantCategoryDisplay,
 } from '@encreasl/client-services';
-import { getShowAll, useShowAll } from '@/lib/show-all';
-import { useAddressChange } from '@/hooks/useAddressChange';
-import { clearAllLocationCaches } from '@/lib/clear-location-caches';
 import {
   getWishlistMerchantIdsForCurrentUser,
   addMerchantToWishlist,
@@ -23,38 +18,7 @@ import {
 } from "@/lib/client-services/wishlist-service";
 import { toast } from "react-hot-toast";
 
-// useSearchParams suspends on prerender — without this boundary Next deopts
-// the whole route to client rendering (same pattern as the home page).
 export default function SearchResultsPage() {
-  return (
-    <Suspense fallback={<ResultsShell />}>
-      <ResultsContent />
-    </Suspense>
-  );
-}
-
-/** First-paint shell: never blank while the query/index resolves. */
-function ResultsShell() {
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-5xl mx-auto px-2.5 pt-2 lg:pt-6 pb-6">
-        <div className="grid grid-cols-1 gap-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="animate-pulse flex items-center gap-4">
-              <div className="w-20 h-20 rounded-xl bg-gray-200" />
-              <div className="flex-1">
-                <div className="h-4 bg-gray-200 rounded w-2/3" />
-                <div className="mt-2 h-3 bg-gray-200 rounded w-1/2" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ResultsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -67,22 +31,10 @@ function ResultsContent() {
   const [matchedCategory, setMatchedCategory] = useState<MerchantCategoryDisplay | null>(null);
   const [categoryMerchants, setCategoryMerchants] = useState<LocationBasedMerchant[]>([]);
   const [productMatchedMerchants, setProductMatchedMerchants] = useState<LocationBasedMerchant[]>([]);
-  // Start true (§14 never-blank): first commit paints the skeleton, not a
-  // one-tick "No results" flash before the query/index resolves.
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isCategoryLoading, setIsCategoryLoading] = useState(false);
   const [isProductLoading, setIsProductLoading] = useState(false);
-  const [indexError, setIndexError] = useState<string | null>(null);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
-  const [showAll, setShowAllFlag] = useShowAll();
-  // Request identity for the product chain (§23 stale-overwrite): only the
-  // latest keystroke's pair may commit; older pairs are aborted + ignored.
-  const productReqRef = useRef(0);
-  const productAbortRef = useRef<AbortController | null>(null);
-  // merchantsRef decouples the product effect from merchants array identity
-  // so index rebuilds don't refire the product chain when q is unchanged.
-  const merchantsRef = useRef<LocationBasedMerchant[]>([]);
-  merchantsRef.current = merchants;
 
   const toggleWishlist = useCallback((id: string | number) => {
     const idStr = String(id);
@@ -140,63 +92,30 @@ function ResultsContent() {
     setQuery(initialQuery);
   }, [searchParams]);
 
-  const fetchResultsIndex = useCallback(async () => {
-    setIsLoading(true);
-    setIndexError(null);
-    try {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setIsLoading(true);
       const cid = await getCurrentCustomerId();
+      if (!active) return;
       setCustomerId(cid);
-      if (getShowAll()) {
-        const list = await getBrowsingMerchants({ customerId: cid ?? undefined, limit: 9999 });
-        setMerchants(list || []);
-        const cats = await getBrowsingMerchantCategories({ customerId: cid ?? undefined, limit: 100 });
-        setCategories(cats || []);
-      } else if (cid) {
+      if (cid) {
         const list = await getLocationBasedMerchants({ customerId: cid, limit: 9999 });
+        if (!active) return;
         setMerchants(list || []);
         const cats = await getLocationBasedMerchantCategories({ customerId: cid, limit: 100 });
+        if (!active) return;
         setCategories(cats || []);
       } else {
         setMerchants([]);
         setCategories([]);
       }
-    } catch (e: any) {
-      if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-        console.error('Failed to build search index:', e);
-        setIndexError('Search is unavailable right now. Check your connection and retry.');
-      }
-      setMerchants([]);
-      setCategories([]);
-    } finally {
       setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      if (!active) return;
-      await fetchResultsIndex();
     })();
     return () => {
       active = false;
     };
-  }, [fetchResultsIndex]);
-
-  // Address change or scope toggle → rebuild index.
-  useAddressChange(() => {
-    clearAllLocationCaches();
-    fetchResultsIndex();
-  });
-
-  const resultsScopeFirstRun = useRef(false);
-  useEffect(() => {
-    if (!resultsScopeFirstRun.current) {
-      resultsScopeFirstRun.current = true;
-      return;
-    }
-    fetchResultsIndex();
-  }, [showAll, fetchResultsIndex]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -241,83 +160,45 @@ function ResultsContent() {
   useEffect(() => {
     let cancel = false;
     (async () => {
-      if (!matchedCategory) {
-        setCategoryMerchants([]);
-        return;
-      }
-      if (!showAll && !customerId) {
+      if (!matchedCategory || !customerId) {
         setCategoryMerchants([]);
         return;
       }
       setIsCategoryLoading(true);
-      try {
-        const list = showAll
-          ? await getBrowsingMerchants({
-              customerId: customerId ?? undefined,
-              limit: 9999,
-              categoryId: String(matchedCategory.id),
-            })
-          : await getLocationBasedMerchants({
-              customerId: customerId as string,
-              limit: 9999,
-              categoryId: String(matchedCategory.id),
-            });
-        if (cancel) return;
-        setCategoryMerchants(list || []);
-      } catch (e: any) {
-        if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-          console.error('Failed to load category merchants:', e);
-        }
-        if (!cancel) setCategoryMerchants([]);
-      } finally {
-        if (!cancel) setIsCategoryLoading(false);
-      }
+      const list = await getLocationBasedMerchants({
+        customerId,
+        limit: 24,
+        categoryId: String(matchedCategory.id),
+      });
+      if (cancel) return;
+      setCategoryMerchants(list || []);
+      setIsCategoryLoading(false);
     })();
     return () => {
       cancel = true;
     };
-  }, [matchedCategory, customerId, showAll]);
+  }, [matchedCategory, customerId]);
 
   useEffect(() => {
-    const reqId = ++productReqRef.current;
-    // Abort the previous pair: rapid typing otherwise leaves N overlapping
-    // products + merchant-products fetches racing to commit.
-    productAbortRef.current?.abort();
-    const ctrl = new AbortController();
-    productAbortRef.current = ctrl;
-    const isCurrent = () => reqId === productReqRef.current && !ctrl.signal.aborted;
+    let cancelled = false;
     const run = async () => {
       setIsProductLoading(true);
       const q = normalizeQuery(query);
       if (!q) {
-        if (isCurrent()) {
-          setProductMatchedMerchants([]);
-          setIsProductLoading(false);
-        }
+        setProductMatchedMerchants([]);
+        setIsProductLoading(false);
         return;
       }
-      // Guest with no location and no Show-All scope: the intersect below is
-      // provably empty — skip both fetches instead of downloading ~250 docs
-      // to filter against [].
-      if (!showAll && !customerId && merchantsRef.current.length === 0) {
-        if (isCurrent()) {
-          setProductMatchedMerchants([]);
-          setIsProductLoading(false);
-        }
-        return;
-      }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://cms.kuyacares.com/api";
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://cms.tap2goph.com/api";
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers["Authorization"] = `users API-Key ${apiKey}`;
       try {
         const pUrl = `${API_BASE}/products?where[name][contains]=${encodeURIComponent(q)}&limit=50&depth=0`;
-        const pRes = await fetch(pUrl, { headers, signal: ctrl.signal });
+        const pRes = await fetch(pUrl, { headers });
         if (!pRes.ok) {
-          if (isCurrent()) {
-            setProductMatchedMerchants([]);
-            setIsProductLoading(false);
-          }
+          setProductMatchedMerchants([]);
+          setIsProductLoading(false);
           return;
         }
         const pData = await pRes.json();
@@ -326,10 +207,8 @@ function ResultsContent() {
           .map((p: any) => p?.id)
           .filter((id: any) => typeof id === "number" || typeof id === "string");
         if (pIds.length === 0) {
-          if (isCurrent()) {
-            setProductMatchedMerchants([]);
-            setIsProductLoading(false);
-          }
+          setProductMatchedMerchants([]);
+          setIsProductLoading(false);
           return;
         }
 
@@ -339,12 +218,10 @@ function ResultsContent() {
           200,
           pIds.length * 10,
         )}&depth=0`;
-        const mpRes = await fetch(mpUrl, { headers, signal: ctrl.signal });
+        const mpRes = await fetch(mpUrl, { headers });
         if (!mpRes.ok) {
-          if (isCurrent()) {
-            setProductMatchedMerchants([]);
-            setIsProductLoading(false);
-          }
+          setProductMatchedMerchants([]);
+          setIsProductLoading(false);
           return;
         }
         const mpData = await mpRes.json();
@@ -357,15 +234,13 @@ function ResultsContent() {
           })
           .filter((id: any) => typeof id === "number" || typeof id === "string");
         const idSet = new Set<string>(mIds.map((x: any) => String(x)));
-        const matched = (merchantsRef.current || []).filter(m => idSet.has(String((m as any).id)));
-        if (isCurrent()) {
+        const matched = (merchants || []).filter(m => idSet.has(String((m as any).id)));
+        if (!cancelled) {
           setProductMatchedMerchants(matched);
           setIsProductLoading(false);
         }
-      } catch (e: any) {
-        // Aborted predecessors land here — never confuse them with failures.
-        if (ctrl.signal.aborted || (typeof e?.name === 'string' && e.name === 'AbortError')) return;
-        if (isCurrent()) {
+      } catch {
+        if (!cancelled) {
           setProductMatchedMerchants([]);
           setIsProductLoading(false);
         }
@@ -373,12 +248,10 @@ function ResultsContent() {
     };
     const t = setTimeout(run, 200);
     return () => {
+      cancelled = true;
       clearTimeout(t);
-      // Don't abort here: a newer run already aborted us via productAbortRef.
-      // Only cancel the timer; in-flight predecessors self-suppress through
-      // the request-id check.
     };
-  }, [query, customerId, showAll, normalizeQuery]);
+  }, [query, merchants, normalizeQuery]);
 
   const results = useMemo(() => {
     const q = normalizeQuery(query);
@@ -399,10 +272,6 @@ function ResultsContent() {
   }, [merchants, categoryMerchants, productMatchedMerchants, query, normalizeQuery]);
 
   const isFetching = isLoading || isCategoryLoading || isProductLoading;
-  // Guest without a delivery location (and no Show-All scope) can never
-  // match: the location index is provably empty. Render a location CTA
-  // instead of the generic "no results" dead-end.
-  const needsLocation = !showAll && !customerId && !isLoading;
 
   const handleBack = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -436,7 +305,7 @@ function ResultsContent() {
             <div className="relative flex items-center">
               <input
                 type="text"
-                placeholder="Search merchants and products"
+                placeholder="Search restaurants and foods"
                 value={query}
                 readOnly
                 onClick={() => {
@@ -460,24 +329,19 @@ function ResultsContent() {
               )}
             </div>
           </form>
+          <button
+            type="button"
+            className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+            aria-label="More options"
+          >
+            <i className="fas fa-ellipsis-v text-gray-800" />
+          </button>
         </div>
       </div>
       <div className="max-w-5xl mx-auto px-2.5 pt-2 lg:pt-6 pb-6">
-        <label className="flex items-center gap-2.5 mb-3 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={showAll}
-            onChange={(e) => setShowAllFlag(e.target.checked)}
-            className="w-4 h-4 accent-green-700"
-          />
-          <span className="text-[13px] font-semibold text-gray-700">
-            Show All Merchants & Products
-            <span className="block text-[11px] font-normal text-gray-400">Turn off location filtering</span>
-          </span>
-        </label>
         {query.trim().length === 0 ? (
           <div className="text-gray-500 text-sm">
-            Use the search bar in the header to find merchants and items.
+            Use the search bar in the header to find restaurants and foods.
           </div>
         ) : isFetching && results.length === 0 ? (
           <div className="grid grid-cols-1 gap-6">
@@ -495,42 +359,8 @@ function ResultsContent() {
               </div>
             ))}
           </div>
-        ) : indexError && results.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-red-100 p-6 text-center">
-            <div className="w-12 h-12 mx-auto mb-3 bg-red-50 rounded-full flex items-center justify-center">
-              <i className="fas fa-exclamation-triangle text-red-500" />
-            </div>
-            <p className="text-sm font-bold text-gray-900 mb-1">Search is unavailable</p>
-            <p className="text-xs text-gray-500 mb-4">{indexError}</p>
-            <button
-              type="button"
-              onClick={() => fetchResultsIndex()}
-              className="px-5 py-2 text-white rounded-xl font-bold text-sm hover:opacity-90"
-              style={{ backgroundColor: '#239459' }}
-            >
-              <i className="fas fa-redo mr-2" />Try again
-            </button>
-          </div>
-        ) : needsLocation && results.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center">
-            <div className="w-12 h-12 mx-auto mb-3 bg-green-50 rounded-full flex items-center justify-center">
-              <i className="fas fa-location-dot text-lg" style={{ color: '#239459' }} />
-            </div>
-            <p className="text-sm font-bold text-gray-900 mb-1">Set your delivery location</p>
-            <p className="text-xs text-gray-500 mb-4">
-              Search shows merchants that deliver to you — pick an address or turn on Show All above.
-            </p>
-            <button
-              type="button"
-              onClick={() => setShowAllFlag(true)}
-              className="px-5 py-2 text-white rounded-xl font-bold text-sm hover:opacity-90"
-              style={{ backgroundColor: '#239459' }}
-            >
-              Show all merchants
-            </button>
-          </div>
         ) : results.length === 0 ? (
-          <div className="text-gray-500 text-sm">No results found for &quot;{query.trim()}&quot;</div>
+          <div className="text-gray-500 text-sm">No matching merchants found.</div>
         ) : (
           <div className="grid grid-cols-1 gap-6">
             {results.map(merchant => (

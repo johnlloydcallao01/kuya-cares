@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import SearchField from '@/components/ui/SearchField';
 import LocationMerchantCard from '@/components/cards/LocationMerchantCard';
-import { AddressService, getCurrentCustomerId, getLocationBasedMerchants, getLocationBasedMerchantCategories, getBrowsingMerchants, getBrowsingMerchantCategories, type LocationBasedMerchant, type MerchantCategoryDisplay } from '@encreasl/client-services';
-import { getShowAll, useShowAll } from '@/lib/show-all';
+import { AddressService, getCurrentCustomerId, getLocationBasedMerchants, getLocationBasedMerchantCategories, type LocationBasedMerchant, type MerchantCategoryDisplay } from '@encreasl/client-services';
 import { getWishlistMerchantIdsForCurrentUser, addMerchantToWishlist, removeMerchantFromWishlist } from '@/lib/client-services/wishlist-service';
 import { toast } from 'react-hot-toast';
 
@@ -36,7 +35,6 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
   type Suggestion = { text: string; source: 'merchant' | 'category' | 'product' | 'tag' };
   const [isProductLoading, setIsProductLoading] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
-  const [showAll, setShowAllFlag] = useShowAll();
   const toggleWishlist = useCallback((id: string | number) => {
     const idStr = String(id);
     setWishlistIds(prev => {
@@ -147,7 +145,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
         const userStr = typeof window !== 'undefined' ? localStorage.getItem('grandline_auth_user') : null;
         const userId = userStr ? (() => { try { return JSON.parse(userStr)?.id; } catch { return null; } })() : null;
         if (!userId) { setServerRecentQueries([]); return; }
-        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
         if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -171,56 +169,29 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
     }
   }, [query]);
 
-  const fetchModalIndex = useCallback(async () => {
-    setIsLoading(true);
-    try {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!isOpen || !isMobile) return;
+      setIsLoading(true);
       const cid = await getCurrentCustomerId();
+      if (!active) return;
       setCustomerId(cid);
-      if (getShowAll()) {
-        const list = await getBrowsingMerchants({ customerId: cid ?? undefined, limit: 9999 });
-        setMerchants(list || []);
-        const cats = await getBrowsingMerchantCategories({ customerId: cid ?? undefined, limit: 100 });
-        setCategories(cats || []);
-      } else if (cid) {
+      if (cid) {
         const list = await getLocationBasedMerchants({ customerId: cid, limit: 9999 });
+        if (!active) return;
         setMerchants(list || []);
         const cats = await getLocationBasedMerchantCategories({ customerId: cid, limit: 100 });
+        if (!active) return;
         setCategories(cats || []);
       } else {
         setMerchants([]);
         setCategories([]);
       }
-    } catch (e: any) {
-      if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-        console.error('Failed to build search index:', e);
-      }
-      setMerchants([]);
-      setCategories([]);
-    } finally {
       setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      if (!isOpen || !isMobile) return;
-      if (!active) return;
-      await fetchModalIndex();
     })();
     return () => { active = false; };
-  }, [isOpen, isMobile, fetchModalIndex]);
-
-  // Show-all scope toggle → rebuild modal index (skip initial run).
-  const modalScopeFirstRun = useRef(false);
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!modalScopeFirstRun.current) {
-      modalScopeFirstRun.current = true;
-      return;
-    }
-    fetchModalIndex();
-  }, [showAll, isOpen, fetchModalIndex]);
+  }, [isOpen, isMobile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -268,7 +239,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
       if (!isOpen || !isMobile) return;
       const q = normalizeQuery(query);
       if (!q) { setProductSuggestions([]); return; }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -296,7 +267,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
       if (!isOpen || !isMobile || !hasCommittedSearch) { setProductMatchedMerchants([]); setIsProductLoading(false); return; }
       const q = normalizeQuery(query);
       if (!q) { setProductMatchedMerchants([]); setIsProductLoading(false); return; }
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+      const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
       if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -333,32 +304,18 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
   useEffect(() => {
     let cancel = false;
     (async () => {
-      if (!matchedCategory) {
-        setCategoryMerchants([]);
-        return;
-      }
-      if (!showAll && !customerId) {
+      if (!matchedCategory || !customerId) {
         setCategoryMerchants([]);
         return;
       }
       setIsCategoryLoading(true);
-      try {
-        const list = showAll
-          ? await getBrowsingMerchants({ customerId: customerId ?? undefined, limit: 9999, categoryId: String(matchedCategory.id) })
-          : await getLocationBasedMerchants({ customerId: customerId as string, limit: 9999, categoryId: String(matchedCategory.id) });
-        if (cancel) return;
-        setCategoryMerchants(list || []);
-      } catch (e: any) {
-        if (e?.code !== 'NO_ACTIVE_ADDRESS') {
-          console.error('Failed to load category merchants:', e);
-        }
-        if (!cancel) setCategoryMerchants([]);
-      } finally {
-        if (!cancel) setIsCategoryLoading(false);
-      }
+      const list = await getLocationBasedMerchants({ customerId, limit: 24, categoryId: String(matchedCategory.id) });
+      if (cancel) return;
+      setCategoryMerchants(list || []);
+      setIsCategoryLoading(false);
     })();
     return () => { cancel = true; };
-  }, [matchedCategory, customerId, showAll]);
+  }, [matchedCategory, customerId]);
 
   const filtered = useMemo(() => {
     const q = normalizeQuery(query);
@@ -443,26 +400,12 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
   const commitSearch = useCallback((val?: string) => {
     const v = (val ?? query).trim();
     if (!v) return;
-    // Optimistic prepend (Header parity): the modal's list otherwise never
-    // reflects the just-committed search until reopen.
-    setServerRecentQueries((prev) => {
-      const list = [v, ...prev];
-      const seen = new Set<string>();
-      const dedup: string[] = [];
-      for (const t of list) {
-        const k = String(t).trim().toLowerCase();
-        if (!k || seen.has(k)) continue;
-        seen.add(k);
-        dedup.push(String(t).trim());
-      }
-      return dedup.slice(0, 10);
-    });
     (async () => {
       try {
         const userStr = typeof window !== 'undefined' ? localStorage.getItem('grandline_auth_user') : null;
         const userId = userStr ? (() => { try { return JSON.parse(userStr)?.id; } catch { return null; } })() : null;
         if (!userId) return;
-        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+        const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
         if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
@@ -478,8 +421,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
         const data = await getRes.json();
         const id = data?.docs?.[0]?.id;
         if (!id) return;
-        // Full body, not '{}' — see Header commitSearch note.
-        await fetch(`${API_BASE}/recent-searches/${id}`, { method: 'PATCH', headers, body });
+        await fetch(`${API_BASE}/recent-searches/${id}`, { method: 'PATCH', headers, body: '{}' });
       } catch { }
     })();
     router.push(`/results?search_query=${encodeURIComponent(v)}`);
@@ -505,7 +447,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
           </button>
           <div className="flex-1">
             <SearchField
-              placeholder="Search merchants and products"
+              placeholder="Search for restaurants and foods"
               value={query}
               onChange={setQuery}
               inputClassName="pl-10 pr-10 py-3 bg-gray-50 border-0 rounded-xl text-base placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-[#777] focus:bg-white"
@@ -515,18 +457,6 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
           </div>
         </div>
         <div className="flex-1 px-4 py-4 overflow-y-auto">
-          <label className="flex items-center gap-2.5 pb-3 mb-1 border-b border-gray-100 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={showAll}
-              onChange={(e) => setShowAllFlag(e.target.checked)}
-              className="w-4 h-4 accent-green-700"
-            />
-            <span className="text-[13px] font-semibold text-gray-700">
-              Show All Merchants & Products
-              <span className="block text-[11px] font-normal text-gray-400">Turn off location filtering</span>
-            </span>
-          </label>
           {query.trim().length === 0 ? (
             recentList.length > 0 ? (
               <div>
@@ -561,7 +491,7 @@ export default function SearchModal({ isOpen, onClose, initialQuery }: Props) {
                         <div>{s.text}</div>
                         {s.source === 'product' && (
                           <div className="mt-1">
-                            <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded">in Merchants</span>
+                            <span className="px-2 py-0.5 text-xs text-gray-600 bg-gray-100 rounded">in Restaurants</span>
                           </div>
                         )}
                       </div>

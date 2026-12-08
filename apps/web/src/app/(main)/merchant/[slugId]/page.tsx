@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Image from '@/components/ui/ImageWrapper';
+import { BackButton } from '@/components/ui/BackButton';
 import { getMerchantById, getActiveAddressNameByMerchantId } from '@/server/services/merchant-service';
 import type { Merchant, Media } from '@encreasl/client-services';
 import MobileStickyHeader from '@/components/merchant/MobileStickyHeader';
@@ -14,31 +15,6 @@ function getImageUrl(media: Media | null | undefined): string | null {
   return media.cloudinaryURL || media.url || media.thumbnailURL || null;
 }
 
-function getOwnerName(merchant: { vendor?: unknown }): string | null {
-  const user = (merchant.vendor as { user?: unknown } | null | undefined)?.user;
-  if (!user || typeof user !== 'object') return null;
-  const record = user as Record<string, unknown>;
-  const first =
-    (record.firstName as string | undefined) ??
-    (record.first_name as string | undefined) ??
-    '';
-  const last =
-    (record.lastName as string | undefined) ??
-    (record.last_name as string | undefined) ??
-    '';
-  const full = `${String(first ?? '')} ${String(last ?? '')}`.trim();
-  return full || null;
-}
-
-function getVendorName(merchant: { outletName?: unknown; vendor?: unknown }): string | null {
-  const business =
-    ((merchant.vendor as { businessName?: unknown } | null | undefined)?.businessName as string | undefined) || '';
-  if (!business.trim()) return null;
-  const outlet = typeof merchant.outletName === 'string' ? merchant.outletName : '';
-  if (business.trim().toLowerCase() === outlet.trim().toLowerCase()) return null;
-  return business;
-}
-
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const resolved = (await params) ?? {};
@@ -47,19 +23,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const id = slugId ? slugId.toString().split('-').pop() || '' : '';
   if (!id) {
     return {
-      title: 'Merchant Not Found | Tap2Go',
-      description: 'The requested merchant could not be found.'
+      title: 'Restaurant Not Found | Tap2Go',
+      description: 'The requested restaurant could not be found.'
     };
   }
   const merchant = await getMerchantById(id);
   if (!merchant) {
     return {
-      title: 'Merchant Not Found | Tap2Go',
-      description: 'The requested merchant could not be found.'
+      title: 'Restaurant Not Found | Tap2Go',
+      description: 'The requested restaurant could not be found.'
     };
   }
 
-  const titleBase = merchant.outletName || 'Merchant';
+  const titleBase = merchant.outletName || 'Restaurant';
   const vendorName = merchant.vendor?.businessName ? ` | ${merchant.vendor.businessName}` : '';
   const title = `${titleBase}${vendorName} | Tap2Go`;
 
@@ -98,13 +74,8 @@ export default async function MerchantPage({ params }: PageProps) {
 
   const heroImage = getImageUrl(merchant.media?.storeFrontImage) || getImageUrl(merchant.media?.thumbnail);
   const vendorLogo = getImageUrl(merchant.vendor?.logo);
-  const rawOperationalStatus = merchant.operationalStatus;
-  const isOpenNow = merchant.isOpenNow ?? (rawOperationalStatus === 'open' && merchant.isAcceptingOrders);
-  const operationalStatus: 'open' | 'closed' | 'busy' = isOpenNow
-    ? 'open'
-    : rawOperationalStatus === 'busy'
-      ? 'busy'
-      : 'closed';
+  const isOpenNow = merchant.isOpenNow ?? (merchant.operationalStatus === 'open' && merchant.isAcceptingOrders);
+  const operationalStatus = isOpenNow ? 'open' : 'closed';
 
   const statusColor = operationalStatus === 'open'
     ? 'bg-green-600'
@@ -116,11 +87,13 @@ export default async function MerchantPage({ params }: PageProps) {
   const addressName = id ? await getActiveAddressNameByMerchantId(id) : null;
   const displayName = addressName ? `${merchant.outletName} - ${addressName}` : merchant.outletName;
 
-  const statusText = operationalStatus === 'open' ? 'Open Now' : operationalStatus === 'busy' ? 'Busy' : 'Closed';
-  const statusTextColor = operationalStatus === 'open' ? 'text-emerald-600 font-medium' : operationalStatus === 'busy' ? 'text-yellow-600 font-medium' : 'text-red-600 font-medium';
+  const formatPrice = (value: number | null) => {
+    if (value == null) return null;
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(Number(value));
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a]">
+    <div className="min-h-screen bg-gray-50">
       {/* Page-exclusive sticky transparent header (mobile/tablet) with scroll opacity */}
       <MobileStickyHeader />
 
@@ -151,71 +124,49 @@ export default async function MerchantPage({ params }: PageProps) {
           {/* Main column: description, hours, media */}
           <div className="space-y-6">
             {/* Merchant name + active address below the logo */}
-            <div className="space-y-1">
-              <h1 className="text-xl font-semibold text-gray-900 dark:text-white line-clamp-2">{displayName}</h1>
-              {getVendorName(merchant) && (
-                <p className="text-sm text-gray-600 dark:text-[#a1a1aa] line-clamp-1">{getVendorName(merchant)}</p>
-              )}
-              {getOwnerName(merchant) && (
-                <p className="text-xs text-gray-500 dark:text-[#a1a1aa] line-clamp-1">
-                  <i className="fas fa-user mr-1" />
-                  by {getOwnerName(merchant)}
-                </p>
-              )}
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900 line-clamp-2">{displayName}</h1>
             </div>
             {/* Description */}
             {merchant.description && (
-              <section className="bg-white dark:bg-[#111111] rounded-lg shadow-sm p-5">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">About</h2>
-                <p className="text-gray-700 dark:text-[#d4d4d8] mt-2 whitespace-pre-line">{merchant.description}</p>
+              <section className="bg-white rounded-lg shadow-sm p-5">
+                <h2 className="text-lg font-semibold text-gray-900">About</h2>
+                <p className="text-gray-700 mt-2 whitespace-pre-line">{merchant.description}</p>
               </section>
             )}
 
             {/* Operating Hours */}
             {merchant.operatingHours && (
-              <section className="bg-white dark:bg-[#111111] rounded-lg shadow-sm p-5">
+              <section className="bg-white rounded-lg shadow-sm p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Operating Hours</h2>
-                  <span className={`inline-flex items-center gap-1.5 ${statusTextColor}`}>
-                    <span className={`inline-block h-2 w-2 rounded-full ${statusColor}`} aria-hidden="true" />
-                    {statusText}
-                  </span>
+                  <h2 className="text-lg font-semibold text-gray-900">Operating Hours</h2>
+                  <span className={isOpenNow ? 'text-emerald-600 font-medium' : 'text-red-600 font-medium'}>{isOpenNow ? 'Open Now' : 'Closed'}</span>
                 </div>
-                {!isOpenNow && merchant.nextOpeningAt && <p className="mt-1 text-sm text-gray-500 dark:text-[#a1a1aa]">Next opening: {new Date(merchant.nextOpeningAt).toLocaleString()}</p>}
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm text-gray-700 dark:text-[#d4d4d8]">
-                  {Object.entries(merchant.operatingHours).map(([day, value]) => {
-                    const periods = value as unknown as { open: string; close: string }[] | null | undefined;
-                    const display = Array.isArray(periods)
-                      ? periods.length > 0
-                        ? periods.map((p) => `${p.open} - ${p.close}`).join(', ')
-                        : 'Closed'
-                      : typeof periods === 'string'
-                        ? periods || '—'
-                        : '—';
-                    return (
-                      <div key={day} className="flex justify-between">
-                        <span className="capitalize text-gray-600 dark:text-[#a1a1aa]">{day}</span>
-                        <span className="font-medium">{display}</span>
-                      </div>
-                    );
-                  })}
+                {!isOpenNow && merchant.nextOpeningAt && <p className="mt-1 text-sm text-gray-500">Next opening: {new Date(merchant.nextOpeningAt).toLocaleString()}</p>}
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm text-gray-700">
+                  {Object.entries(merchant.operatingHours).map(([day, value]) => (
+                    <div key={day} className="flex justify-between">
+                      <span className="capitalize text-gray-600">{day}</span>
+                      <span className="font-medium">{value || '—'}</span>
+                    </div>
+                  ))}
                 </div>
               </section>
             )}
 
             {/* Media Gallery */}
             {merchant.menuImages && merchant.menuImages.length > 0 && (
-              <section className="bg-white dark:bg-[#111111] rounded-lg shadow-sm p-5">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Menu & Photos</h2>
+              <section className="bg-white rounded-lg shadow-sm p-5">
+                <h2 className="text-lg font-semibold text-gray-900">Menu & Photos</h2>
                 <div className="mt-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {merchant.menuImages.map((m, idx) => {
                     const url = getImageUrl(m);
                     return (
-                      <div key={idx} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 dark:bg-[#262626]">
+                      <div key={idx} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
                         {url ? (
                           <Image src={url} alt={m.alt || `Photo ${idx + 1}`} fill className="object-cover" />
                         ) : (
-                          <div className="absolute inset-0 flex items-center justify-center text-gray-400 dark:text-[#a1a1aa]">No image</div>
+                          <div className="absolute inset-0 flex items-center justify-center text-gray-400">No image</div>
                         )}
                       </div>
                     );

@@ -3,7 +3,7 @@ module.exports = {
     android: {
       sourceDir: './apps/mobile-customer/android',
       appName: 'app',
-      packageName: 'com.kuyacares.mobile',
+      packageName: 'com.tap2go.mobile',
     },
   },
 };

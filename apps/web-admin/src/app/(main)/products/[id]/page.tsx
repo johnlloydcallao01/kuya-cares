@@ -15,7 +15,6 @@ type ProductDoc = {
   basePrice: number | null
   compareAtPrice: number | null
   isActive: boolean
-  approvalStatus: string
   catalogVisibility: string
   categories: { id: number; name: string; slug: string }[]
   primaryImage: { id: number; url: string | null } | null
@@ -73,7 +72,7 @@ function ProductViewContent(){
         <div className="flex flex-col items-center justify-center py-16 bg-white dark:bg-[#171717] rounded-xl border border-gray-200 dark:border-[#262626]">
           <div className="h-14 w-14 bg-red-50 dark:bg-red-900/20 rounded-full flex items-center justify-center mb-4"><AlertCircle className="h-7 w-7 text-red-500" /></div>
           <h3 className="font-semibold text-gray-900 dark:text-white">Failed to load product</h3><p className="text-sm text-gray-500 mt-1">{error}</p>
-          <Link href="/products" className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#239459] text-white rounded-lg text-sm font-medium">Back</Link>
+          <Link href="/products" className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-[#eba236] text-white rounded-lg text-sm font-medium">Back</Link>
         </div>
       </div>
     )
@@ -87,7 +86,7 @@ function ProductViewContent(){
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#239459] to-[#215035] text-white flex items-center justify-center font-bold text-lg shrink-0 overflow-hidden">
+          <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#eba236] to-[#c88a20] text-white flex items-center justify-center font-bold text-lg shrink-0 overflow-hidden">
             {doc.primaryImage?.url ? <img src={doc.primaryImage.url} alt={doc.name} className="h-12 w-12 object-cover" /> : initials(doc.name)}
           </div>
           <div>
@@ -96,15 +95,14 @@ function ProductViewContent(){
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={`/products/${doc.id}/edit`} className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#239459] hover:bg-[#215035] text-white rounded-xl text-sm font-semibold shadow-sm transition"><Pencil className="w-4 h-4" /> Edit</Link>
+          <Link href={`/products/${doc.id}/edit`} className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#eba236] hover:bg-[#c88a20] text-white rounded-xl text-sm font-semibold shadow-sm transition"><Pencil className="w-4 h-4" /> Edit</Link>
           <Link href="/products" className="inline-flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#171717] border border-gray-200 dark:border-[#262626] rounded-xl text-sm font-medium text-gray-700 dark:text-[#a1a1aa] hover:bg-gray-50 dark:hover:bg-[#262626]">Close</Link>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4"><p className="text-xs text-gray-500">Type</p><p className="mt-2 inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border capitalize bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20">{doc.productType}</p></div>
         <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4"><p className="text-xs text-gray-500">Price</p><p className="mt-2 font-bold text-gray-900 dark:text-white">{fmtPHP(doc.basePrice)} {doc.compareAtPrice ? <span className="text-xs font-normal text-gray-400 line-through ml-1">{fmtPHP(doc.compareAtPrice)}</span> : null}</p></div>
-        <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4"><p className="text-xs text-gray-500">Approval</p><p className={`mt-2 inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border capitalize ${doc.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20' : doc.approvalStatus === 'disapproved' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/20'}`}>{doc.approvalStatus}</p></div>
         <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4"><p className="text-xs text-gray-500">Visibility</p><p className="mt-2 inline-flex px-2.5 py-1 rounded-full text-xs font-semibold border capitalize bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20">{doc.catalogVisibility}</p></div>
         <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4"><p className="text-xs text-gray-500">Active</p><p className={`mt-2 font-semibold text-sm ${doc.isActive?'text-emerald-600':'text-zinc-500'}`}>{doc.isActive?'Active':'Inactive'}</p></div>
       </div>
@@ -149,7 +147,7 @@ function ProductViewContent(){
             </Section>
           )}
           <div className="rounded-xl border border-gray-200 dark:border-[#262626] bg-white dark:bg-[#171717] p-4">
-            <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2 flex items-center gap-2"><CalendarDays className="w-4 h-4 text-[#239459]" /> Timeline</h4>
+            <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-2 flex items-center gap-2"><CalendarDays className="w-4 h-4 text-[#eba236]" /> Timeline</h4>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-gray-500">Created</span><span className="font-mono text-xs text-gray-900 dark:text-white">{fmtDate(doc.createdAt)}</span></div>
               <div className="flex justify-between"><span className="text-gray-500">Updated</span><span className="font-mono text-xs text-gray-900 dark:text-white">{fmtDate(doc.updatedAt)}</span></div>

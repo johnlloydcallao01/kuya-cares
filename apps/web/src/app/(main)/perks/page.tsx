@@ -47,7 +47,7 @@ export default function PerksPage() {
     {
       id: 3,
       title: 'Early Access',
-      description: 'First access to new merchants and products',
+      description: 'First access to new restaurants and menus',
       category: 'exclusive',
       tier: 'Gold',
       icon: 'fa-star',
@@ -188,7 +188,7 @@ export default function PerksPage() {
                     ? 'text-white'
                     : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                 }`}
-                style={activeCategory === category.id ? { backgroundColor: '#239459' } : {}}
+                style={activeCategory === category.id ? { backgroundColor: '#eba236' } : {}}
               >
                 <i className={`fas ${category.icon} mr-2`}></i>
                 {category.name}

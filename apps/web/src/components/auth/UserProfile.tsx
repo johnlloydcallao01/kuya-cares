@@ -7,7 +7,6 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import { useUser, useLogout } from '@/hooks/useAuth';
 
 // ========================================
@@ -87,16 +86,8 @@ export function UserAvatar({
 
   // Get profile picture URL with fallback priority
   const getProfilePictureUrl = () => {
-    const pp = user?.profilePicture as
-      | { cloudinaryURL?: string | null; url?: string | null }
-      | number
-      | string
-      | null
-      | undefined;
-    // Ignore scalar IDs or missing values — only a resolved media object has a URL.
-    if (!pp || typeof pp !== 'object') return null;
-    const url = pp.cloudinaryURL || pp.url;
-    return typeof url === 'string' && url.trim() ? url : null;
+    if (!user?.profilePicture) return null;
+    return user.profilePicture.cloudinaryURL || user.profilePicture.url || null;
   };
 
   const profilePictureUrl = getProfilePictureUrl();
@@ -274,13 +265,7 @@ interface UserDropdownProps {
 
 export function UserDropdown({ className = '' }: UserDropdownProps) {
   const { user, displayName } = useUser();
-  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-
-  const handleNavigate = (path: string) => {
-    setIsOpen(false);
-    router.push(path as any);
-  };
 
   if (!user) {
     return null;
@@ -324,29 +309,17 @@ export function UserDropdown({ className = '' }: UserDropdownProps) {
             </div>
             
             <div className="p-2">
-              <button
-                onClick={() => handleNavigate('/settings?tab=profile')}
-                className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
+              <button className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
                 <i className="fa fa-user mr-3 text-gray-400"></i>
                 Profile Settings
               </button>
-              <button
-                onClick={() => handleNavigate('/settings?tab=security')}
-                className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
+              <button className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
                 <i className="fa fa-cog mr-3 text-gray-400"></i>
                 Account Settings
               </button>
-              <button
-                onClick={() => handleNavigate('/notifications')}
-                className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
+              <button className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
                 <i className="fa fa-bell mr-3 text-gray-400"></i>
                 Notifications
-              </button>
-              <button
-                onClick={() => handleNavigate('/support')}
-                className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors">
-                <i className="fa fa-life-ring mr-3 text-gray-400"></i>
-                Help & Support
               </button>
             </div>
             

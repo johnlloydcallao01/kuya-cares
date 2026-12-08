@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
-import { toast } from 'react-hot-toast';
 
 /**
  * Mobile app-like sticky footer navigation
@@ -15,15 +14,6 @@ export function MobileFooter() {
   const [quantity, setQuantity] = useState(1);
   const [showProductCartBar, setShowProductCartBar] = useState(false);
   const [productDetailHasInvalidModifiers, setProductDetailHasInvalidModifiers] = useState(false);
-  // Full PDP gate mirrored from ProductDetailClient (desktop button parity).
-  const [pdpGate, setPdpGate] = useState<{
-    cannotAddVariableProduct?: boolean;
-    isUnavailable?: boolean;
-    isBelowPayMongoMinimum?: boolean;
-    isAdding?: boolean;
-    isGroupedProduct?: boolean;
-    totalPrice?: number;
-  }>({});
   const isProductPage = pathname.startsWith('/merchant/') && pathname.split('/').length === 4;
   const { addToCart, totalQuantity, items } = useCart();
 
@@ -34,8 +24,8 @@ export function MobileFooter() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const anyWindow = window as any;
-    if (typeof anyWindow.__kuyaCaresProductDetailHasInvalidModifiers === 'boolean') {
-      setProductDetailHasInvalidModifiers(anyWindow.__kuyaCaresProductDetailHasInvalidModifiers);
+    if (typeof anyWindow.__tap2goProductDetailHasInvalidModifiers === 'boolean') {
+      setProductDetailHasInvalidModifiers(anyWindow.__tap2goProductDetailHasInvalidModifiers);
     }
     const handler = (event: Event) => {
       try {
@@ -44,21 +34,11 @@ export function MobileFooter() {
         if (detail && typeof detail.hasInvalidModifiers === 'boolean') {
           setProductDetailHasInvalidModifiers(detail.hasInvalidModifiers);
         }
-        if (detail && typeof detail === 'object') {
-          setPdpGate({
-            cannotAddVariableProduct: !!detail.cannotAddVariableProduct,
-            isUnavailable: !!detail.isUnavailable,
-            isBelowPayMongoMinimum: !!detail.isBelowPayMongoMinimum,
-            isAdding: !!detail.isAdding,
-            isGroupedProduct: !!detail.isGroupedProduct,
-            totalPrice: typeof detail.totalPrice === 'number' ? detail.totalPrice : undefined,
-          });
-        }
       } catch {}
     };
-    window.addEventListener('kuyaCares:productDetail:validation', handler as EventListener);
+    window.addEventListener('tap2go:productDetail:validation', handler as EventListener);
     return () => {
-      window.removeEventListener('kuyaCares:productDetail:validation', handler as EventListener);
+      window.removeEventListener('tap2go:productDetail:validation', handler as EventListener);
     };
   }, []);
 
@@ -151,13 +131,13 @@ export function MobileFooter() {
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-[#111111] border-t border-gray-200 dark:border-[#262626] z-50 md:hidden h-[55px]">
+    <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 md:hidden h-[55px]">
       {isProductPage && showProductCartBar && productQuantity > 0 ? (
         <div className="flex items-center justify-center h-full px-4">
           <button
             type="button"
             className="w-full flex items-center justify-between rounded-full px-4 py-2 text-white text-sm font-semibold shadow-md"
-            style={{ backgroundColor: '#239459' }}
+            style={{ backgroundColor: '#f61b73' }}
             onClick={() => {
               if (currentMerchantId) {
                 router.push(`/carts/${currentMerchantId}` as any);
@@ -205,48 +185,25 @@ export function MobileFooter() {
           </div>
           <button
             type="button"
-            disabled={
-              productDetailHasInvalidModifiers ||
-              !!pdpGate.cannotAddVariableProduct ||
-              !!pdpGate.isUnavailable ||
-              !!pdpGate.isBelowPayMongoMinimum ||
-              !!pdpGate.isAdding ||
-              !!pdpGate.isGroupedProduct
-            }
+            disabled={productDetailHasInvalidModifiers}
             className="flex-1 h-11 rounded-full font-semibold text-white text-sm shadow-md hover:shadow-lg transition-colors text-center disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ backgroundColor: '#239459' }}
+            style={{ backgroundColor: '#eba236' }}
             onClick={async () => {
               if (productDetailHasInvalidModifiers) {
                 return;
               }
+              setShowProductCartBar(true);
               const globalHandler =
                 typeof window !== 'undefined'
-                  ? (window as any).__kuyaCaresProductDetailAddToCart
+                  ? (window as any).__tap2goProductDetailAddToCart
                   : null;
               if (typeof globalHandler === 'function') {
                 try {
                   await globalHandler(quantity);
-                  setShowProductCartBar(true);
                   return;
                 } catch {}
               }
               try {
-                // Mirror the desktop gate in the fallback path too: the PDP
-                // handler enforces these internally, but the direct POST here
-                // must not bypass them.
-                if (
-                  productDetailHasInvalidModifiers ||
-                  pdpGate.cannotAddVariableProduct ||
-                  pdpGate.isUnavailable ||
-                  pdpGate.isBelowPayMongoMinimum ||
-                  pdpGate.isGroupedProduct
-                ) {
-                  if (pdpGate.isUnavailable) toast.error('This item is currently unavailable from this merchant.');
-                  else if (pdpGate.cannotAddVariableProduct) toast.error('Please choose an available variation before adding this item.');
-                  else if (pdpGate.isGroupedProduct) toast.error('Select grouped items below to add them together.');
-                  else toast.error('Please review your selections for required options.');
-                  return;
-                }
                 const parts = pathname.split('/').filter(Boolean);
                 const idx = parts.indexOf('merchant');
                 const slugId = idx >= 0 && parts[idx + 1] ? parts[idx + 1] : '';
@@ -259,14 +216,14 @@ export function MobileFooter() {
                 if (!productId || Number.isNaN(productId)) return;
 
                 const API_BASE =
-                  process.env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+                  process.env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
                 const headers: Record<string, string> = {
                   'Content-Type': 'application/json',
                 };
                 const apiKey = process.env.NEXT_PUBLIC_PAYLOAD_API_KEY;
                 if (apiKey) headers['Authorization'] = `users API-Key ${apiKey}`;
 
-                const url = `${API_BASE}/merchant-products?where[merchant_id][equals]=${merchantId}&where[product_id][equals]=${productId}&depth=2&limit=1`;
+                const url = `${API_BASE}/merchant-products?where[merchant_id][equals]=${merchantId}&where[product_id][equals]=${productId}&limit=1`;
                 const res = await fetch(url, { headers, cache: 'no-store' });
                 if (!res.ok) return;
                 const data = await res.json();
@@ -276,60 +233,18 @@ export function MobileFooter() {
                   (doc && (typeof doc.id === 'number' ? doc.id : Number(doc.id))) || null;
                 if (!merchantProductId) return;
 
-                const merchantProduct = doc;
-                // Mobile parity: variable/grouped products must be configured
-                // on the product page — direct POST would 400/500 on missing
-                // selectedVariation. Route to the PDP instead.
-                const directType = String(
-                  (merchantProduct?.product_id as any)?.productType ||
-                  (merchantProduct as any)?.productType ||
-                  'simple',
-                ).toLowerCase();
-                if (directType !== 'simple') {
-                  const pName = String((merchantProduct?.product_id as any)?.name || 'item')
-                    .trim().toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
-                  const pId = String((merchantProduct?.product_id as any)?.id ?? productId);
-                  router.push(`/merchant/${slugId}/${pName}-${pId}` as any);
-                  return;
-                }
-                const resolvedPrice =
-                  typeof merchantProduct?.price_override === 'number'
-                    ? merchantProduct.price_override
-                    : typeof merchantProduct?.product_id === 'object' &&
-                        merchantProduct?.product_id !== null &&
-                        typeof (merchantProduct.product_id as any).basePrice === 'number'
-                      ? (merchantProduct.product_id as any).basePrice
-                      : 0;
-                const resolvedCompare =
-                  merchantProduct?.product_id &&
-                  typeof merchantProduct.product_id === 'object' &&
-                  typeof (merchantProduct.product_id as any).compareAtPrice === 'number'
-                    ? (merchantProduct.product_id as any).compareAtPrice
-                    : null;
-
                 await addToCart({
                   merchantId,
                   productId,
                   merchantProductId,
                   quantity,
-                  priceAtAdd: resolvedPrice,
-                  compareAtPrice: resolvedCompare,
+                  priceAtAdd: doc?.price ?? 0,
+                  compareAtPrice: doc?.compareAtPrice ?? null,
                 });
-                setShowProductCartBar(true);
-              } catch (e: any) {
-                toast.error(e?.message || 'Failed to add to cart');
-              }
+              } catch {}
             }}
           >
-            {pdpGate.isAdding
-              ? 'Adding…'
-              : pdpGate.isUnavailable
-                ? 'Unavailable'
-                : pdpGate.isGroupedProduct
-                  ? 'Select items below'
-                  : typeof pdpGate.totalPrice === 'number'
-                    ? `Add to cart • ${formatCurrency(pdpGate.totalPrice)}`
-                    : 'Add to cart'}
+            Add to cart
           </button>
         </div>
       ) : (
@@ -348,13 +263,14 @@ export function MobileFooter() {
               {item.isHelp ? (
                 <div className="flex flex-col items-center justify-center -mt-2">
                   <div
-                    className="relative w-10 h-10 rounded-full bg-white dark:bg-[#1c1c1c] border border-gray-200 dark:border-[#3f3f46] flex items-center justify-center shadow-lg"
+                    className="relative w-10 h-10 rounded-full flex items-center justify-center shadow-lg"
+                    style={{ backgroundColor: '#fff', border: '1px solid #e5e7eb' }}
                   >
                     {item.icon}
                     {totalQuantity > 0 && (
                       <span
                         className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full text-white text-[10px] font-semibold flex items-center justify-center leading-none"
-                        style={{ backgroundColor: '#239459' }}
+                        style={{ backgroundColor: '#eba236' }}
                       >
                         {totalQuantity}
                       </span>

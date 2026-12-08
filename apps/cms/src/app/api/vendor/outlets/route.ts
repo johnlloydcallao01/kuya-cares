@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { authenticateVendorOrMember } from '@/utils/mediaLibrary'
+import { authenticateVendor } from '@/utils/mediaLibrary'
 import { getStoreHoursStatus } from '@/utils/storeHours'
 
 export const dynamic = 'force-dynamic'
@@ -136,29 +136,31 @@ function sanitizeMerchant(m: Record<string, any>): Record<string, any> {
 export async function GET(request: NextRequest) {
   try {
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized: vendor authentication required' }, { status: 401 })
     }
 
-    const userId = String(authUser.id)
+    const { searchParams } = new URL(request.url)
+    const userId = searchParams.get('userId') || String(authUser.id)
 
-    const vendorsRes = await payload.find({
+    // 1. Resolve vendor for user
+    const vendorRes = await payload.find({
       collection: 'vendors',
       where: { user: { equals: userId } },
-      limit: 1000,
+      limit: 1,
       depth: 0,
       overrideAccess: true,
     })
-    const vendors = vendorsRes.docs as Record<string, any>[]
-    if (vendors.length === 0) {
+    const vendor = vendorRes.docs[0] as Record<string, any> | undefined
+    if (!vendor) {
       return NextResponse.json({ error: 'Vendor profile not found' }, { status: 404 })
     }
 
-    // Include outlets from every vendor profile owned by this user.
+    // 2. Query merchants (outlets) for vendor
     const merchantsRes = await payload.find({
       collection: 'merchants',
-      where: { vendor: { in: vendors.map((vendor) => String(vendor.id)) } },
+      where: { vendor: { equals: vendor.id } },
       limit: 500,
       depth: 2,
       sort: '-createdAt',
@@ -179,8 +181,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       vendor: {
-        id: vendors.map((vendor) => String(vendor.id)).join(','),
-        businessName: vendors.map((vendor) => getStr(vendor.businessName)).join(', '),
+        id: String(vendor.id),
+        businessName: getStr(vendor.businessName),
       },
       metrics,
       outlets,
@@ -194,7 +196,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const payload = await getPayload({ config: configPromise })
-    const authUser = await authenticateVendorOrMember(payload, request)
+    const authUser = await authenticateVendor(payload, request)
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized: vendor authentication required' }, { status: 401 })
     }
@@ -206,28 +208,17 @@ export async function POST(request: NextRequest) {
       return badRequest('Invalid JSON body')
     }
 
-    const userId = String(authUser.id)
+    const userId = body.userId ? String(body.userId) : String(authUser.id)
     const vendorRes = await payload.find({
       collection: 'vendors',
       where: { user: { equals: userId } },
-      limit: 1000,
+      limit: 1,
       depth: 0,
       overrideAccess: true,
     })
     const vendor = vendorRes.docs[0] as Record<string, any> | undefined
     if (!vendor) {
       return NextResponse.json({ error: 'Vendor profile not found' }, { status: 404 })
-    }
-
-    // Membership gate (membership.md §5): early 402 before payload.create
-    try {
-      const { requireActiveMembership } = await import('@/utils/membershipGuard')
-      await requireActiveMembership(payload, String(vendor.id), { fn: 'vendor/outlets POST' })
-    } catch (e: any) {
-      if (e?.status === 402 || e?.statusCode === 402 || e?.code === 'MEMBERSHIP_REQUIRED') {
-        const d = (typeof e?.toJSON === 'function' ? e.toJSON() : (e?.data ?? {})) as Record<string, any>
-        return NextResponse.json({ error: 'Active membership required to sell', code: d.code ?? 'MEMBERSHIP_REQUIRED', vendorId: String(vendor.id), subscriptionStatus: d.subscriptionStatus ?? 'none', requiredPlan: d.requiredPlan ?? 'Basic', status: 402 }, { status: 402 })
-      }
     }
 
     const outletName = typeof body.outletName === 'string' ? body.outletName.trim() : ''

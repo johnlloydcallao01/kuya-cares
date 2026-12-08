@@ -1,27 +1,19 @@
 import type { Metadata } from "next";
-import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-});
-
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-poppins",
-});
-
 export const metadata: Metadata = {
-  title: "EduPlatform - Professional Learning Management System",
-  description: "Transform your learning experience with our enterprise-grade LMS platform. Comprehensive courses, expert instructors, and cutting-edge technology.",
-  keywords: "LMS, learning management system, online courses, education platform, professional training",
-  authors: [{ name: "EduPlatform Team" }],
+  title: {
+    default: "Spa Central Massage | Home & Hotel Massage in Metro Manila",
+    template: "%s | Spa Central Massage",
+  },
+  description:
+    "Professional home, condo and hotel massage appointments across Metro Manila. Serving Taguig, Makati, Pasay, Pasig and nearby cities since 2011.",
   openGraph: {
-    title: "EduPlatform - Professional Learning Management System",
-    description: "Transform your learning experience with our enterprise-grade LMS platform.",
+    title: "Spa Central Massage | Home & Hotel Massage in Metro Manila",
+    description:
+      "Relax at home, in your condo or hotel with a professional outcall massage appointment across Metro Manila.",
     type: "website",
+    locale: "en_PH",
   },
 };
 
@@ -31,21 +23,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-          integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw=="
-          crossOrigin="anonymous"
-          referrerPolicy="no-referrer"
-        />
-      </head>
-      <body
-        className={`${inter.variable} ${poppins.variable} antialiased`}
-      >
-        {children}
-      </body>
+    <html lang="en-PH" data-scroll-behavior="smooth">
+      <body>{children}</body>
     </html>
   );
 }

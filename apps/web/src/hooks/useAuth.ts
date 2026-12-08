@@ -212,42 +212,18 @@ export function useAuthEvents() {
 // ========================================
 
 /**
- * Get user initials from name or email
+ * Get user initials for avatar display
  */
-export function getInitials(user: User | null): string {
-  if (!user) return '';
-
-  const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
-  if (fullName) {
-    return fullName
-      .split(' ')
-      .map(name => name.charAt(0))
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+function getInitials(user: User): string {
+  if (user.firstName && user.lastName) {
+    return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
   }
-
-  if (user.email) {
-    return user.email.charAt(0).toUpperCase();
+  
+  if (user.username) {
+    return user.username.substring(0, 2).toUpperCase();
   }
-
-  return '';
-}
-
-/**
- * Get full name or fallback to email
- */
-export function getFullName(user: User | null): string {
-  if (!user) return '';
-  const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim();
-  return fullName || user.email || '';
-}
-
-/**
- * Get user initials (alias for getInitials)
- */
-export function getUserInitials(user: User | null): string {
-  return getInitials(user);
+  
+  return user.email.substring(0, 2).toUpperCase();
 }
 
 // ========================================
@@ -256,10 +232,7 @@ export function getUserInitials(user: User | null): string {
 
 /**
  * Hook for checking user permissions/roles
- * Members-only app: only `member` (+ supervising `admin`) may use apps/web.
-  * `isCustomer` / `isInstructor` / `isAdmin` were removed — only `member`
-  *  may use this app; every other role is denied at the auth gate.
-  */
+ */
 export function usePermissions() {
   const { user, isAuthenticated } = useAuth();
   
@@ -275,7 +248,9 @@ export function usePermissions() {
     hasRole,
     hasAnyRole,
     userRole: user?.role,
-    isMember: hasRole('member'),
+    isCustomer: hasRole('customer'),
+    isAdmin: hasRole('admin'),
+    isInstructor: hasRole('instructor'),
   };
 }
 

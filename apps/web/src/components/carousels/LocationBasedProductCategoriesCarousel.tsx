@@ -2,19 +2,17 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ProductCategoryCircle } from '@/components/ui/ProductCategoryCircle';
-import { getCurrentCustomerId, getLocationBasedMerchantCategories, getBrowsingMerchantCategories, type MerchantCategoryDisplay, type Media } from '@encreasl/client-services';
 import { useAddressChange } from '@/hooks/useAddressChange';
-import { clearAllLocationCaches } from '@/lib/clear-location-caches';
-import { getShowAll, useShowAll } from '@/lib/show-all';
+import { LocationBasedMerchantService, getLocationBasedMerchantCategories, type MerchantCategoryDisplay, type Media } from '@encreasl/client-services';
 
 interface LocationBasedProductCategoriesCarouselProps {
+  customerId?: string;
   limit?: number;
   sortBy?: 'name' | 'popularity' | 'productCount';
   includeInactive?: boolean;
   selectedCategorySlug?: string | null;
   onCategorySelect?: (categoryId: string | null, categorySlug: string | null, categoryName?: string) => void;
   onCategoryIdResolved?: (categoryId: string | null) => void;
-  customerId?: string | null;
 }
 
 /**
@@ -24,15 +22,15 @@ interface LocationBasedProductCategoriesCarouselProps {
  */
 
 export const LocationBasedProductCategoriesCarousel = ({
+  customerId,
   limit = 20,
   sortBy = 'popularity',
   includeInactive = false,
   selectedCategorySlug,
   onCategorySelect,
   onCategoryIdResolved,
-  customerId: customerIdProp,
 }: LocationBasedProductCategoriesCarouselProps): React.ReactNode => {
-  // CSR state management for product categories
+  // CSR state management for location-based categories
   const [categories, setCategories] = useState<MerchantCategoryDisplay[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
@@ -42,6 +40,7 @@ export const LocationBasedProductCategoriesCarousel = ({
   const [startTranslateX, setStartTranslateX] = useState(0);
   const [lastTime, setLastTime] = useState(0);
   const [velocityX, setVelocityX] = useState(0);
+  const [resolvedCustomerId, setResolvedCustomerId] = useState<string | null>(customerId || null);
 
   const activeCategory = selectedCategorySlug 
     ? (categories.find(cat => cat.slug === selectedCategorySlug)?.name 
@@ -68,35 +67,18 @@ export const LocationBasedProductCategoriesCarousel = ({
   const itemWidth = isUltraWide ? 80 : 64;
   const gapWidth = isUltraWide ? 56 : 48;
 
-  const [showAll] = useShowAll();
-
-  const fetchMerchantCategories = useCallback(async (cid: string | null) => {
+  const fetchMerchantCategories = useCallback(async (customerIdToUse: string) => {
     try {
       setLoading(true);
       setError(null);
-      if (getShowAll()) {
-        const cats = await getBrowsingMerchantCategories({ customerId: cid ?? undefined, includeInactive, limit: limit });
-        setCategories(cats || []);
-        return;
-      }
-      if (!cid) {
-        setCategories([]);
-        return;
-      }
-      const cats = await getLocationBasedMerchantCategories({ customerId: cid, includeInactive, limit: limit });
-      // Keep the 'Uncategorized' pseudo-pill out of sort/slice so it is
-      // never cut off or buried — it always renders last when orphans exist.
-      const isPseudo = (c: MerchantCategoryDisplay) =>
-        String((c as any)?.id ?? '').toLowerCase() === 'uncategorized' ||
-        String(c?.slug ?? '').toLowerCase() === 'uncategorized';
-      const pseudo = (cats || []).filter(isPseudo);
-      let mapped = (cats || []).filter((c) => !isPseudo(c));
+      const cats = await getLocationBasedMerchantCategories({ customerId: customerIdToUse, includeInactive, limit: limit });
+      let mapped = cats || [];
       if (sortBy === 'name') {
         mapped = mapped.slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       } else if (sortBy === 'productCount') {
         mapped = mapped.slice().sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
       }
-      setCategories([...mapped.slice(0, limit), ...pseudo]);
+      setCategories(mapped.slice(0, limit));
     } catch (err) {
       setError('Failed to load categories');
       setCategories([]);
@@ -105,26 +87,45 @@ export const LocationBasedProductCategoriesCarousel = ({
     }
   }, [includeInactive, limit, sortBy]);
 
-  // Resolve customer (prop wins, else session) then location fetch.
-  // Delivery address change clears + refetches (tap2go parity).
-  // Show-All toggle refetches under the new scope.
-  // Single-resolution (§docs/performance.md §24): undefined prop = waiting.
+  // Resolve customer ID if not provided
   useEffect(() => {
-    if (customerIdProp === undefined) return;
-    let active = true;
-    (async () => {
-      const cid = customerIdProp;
-      if (!active) return;
-      fetchMerchantCategories(cid);
-    })();
-    return () => { active = false; };
-  }, [customerIdProp, fetchMerchantCategories, showAll]);
+    const resolveCustomerId = async () => {
+      if (customerId) {
+        setResolvedCustomerId(customerId);
+        return;
+      }
 
-  useAddressChange(() => {
-    clearAllLocationCaches();
-    getCurrentCustomerId()
-      .catch(() => null)
-      .then((cid) => fetchMerchantCategories(cid));
+      try {
+        const currentCustomerId = await LocationBasedMerchantService.getCurrentCustomerId();
+        if (currentCustomerId) {
+          setResolvedCustomerId(currentCustomerId);
+        } else {
+          setError('Unable to determine customer location');
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error('❌ Error resolving customer ID:', err);
+        setError('Failed to determine customer location');
+        setLoading(false);
+      }
+    };
+
+    resolveCustomerId();
+  }, [customerId]);
+
+  // Fetch categories when customer ID is resolved
+  useEffect(() => {
+    if (resolvedCustomerId) {
+      fetchMerchantCategories(resolvedCustomerId);
+    }
+  }, [resolvedCustomerId, fetchMerchantCategories]);
+
+  useAddressChange((addressId: string) => {
+    if (resolvedCustomerId) {
+      LocationBasedMerchantService.clearCache(resolvedCustomerId);
+      fetchMerchantCategories(resolvedCustomerId);
+    } else {
+    }
   });
 
   // Calculate proper maxTranslate to ensure last item is fully visible - identical to ProductCategoryCarousel
@@ -346,8 +347,8 @@ export const LocationBasedProductCategoriesCarousel = ({
 
   return (
     <div className="relative">
-      {/* Loading state — skeleton only on true first paint (§24): revalidations keep rows. */}
-      {loading && categories.length === 0 ? (
+      {/* Loading state - show skeleton while fetching data - identical to ProductCategoryCarousel */}
+      {loading ? (
         <div className="overflow-hidden px-2.5">
           <div className="flex py-2.5" style={{ gap: '48px' }}>
             {Array.from({ length: 6 }).map((_, index) => (
@@ -369,7 +370,7 @@ export const LocationBasedProductCategoriesCarousel = ({
         // No categories found
         <div className="overflow-hidden px-2.5">
           <div className="flex items-center justify-center py-8 text-gray-500">
-            <p>No categories available</p>
+            <p>No categories available in your area</p>
           </div>
         </div>
       ) : (

@@ -38,9 +38,6 @@ interface DatabaseRow {
   vendor_average_rating: number
   vendor_total_orders: number
   vendor_cuisine_types: unknown
-  vendor_owner_id: number | null
-  vendor_owner_first_name: string | null
-  vendor_owner_last_name: string | null
   // Merchant thumbnail media fields
   merchant_thumbnail_id: number | null
   merchant_thumbnail_cloudinary_public_id: string | null
@@ -102,31 +99,6 @@ type MerchantWithServiceArea = Merchant & {
   }
   zonePriority: 'high' | 'medium' | 'standard'
 }
-
-/**
- * Membership helper (membership.md §5): true when a vendor doc is sellable.
- * Post-filter only — never throws, fail-open when fields are absent (pre-migration).
- * Enforcement off (no BILLING_ENFORCE_MEMBERSHIP) → always true.
- */
-export function isVendorSellable(vendorDoc: unknown): boolean {
-  try {
-    if (process.env.BILLING_ENFORCE_MEMBERSHIP === 'false') return true
-    if (!vendorDoc || typeof vendorDoc !== 'object') return true
-    const v = vendorDoc as Record<string, any>
-    const status = String(v.subscriptionStatus ?? v.subscription_status ?? v.membershipStatus ?? '')
-    if (status === 'active' || status === 'trialing') return true
-    const waived = v.waivedUntil ?? v.waived_until
-    if (waived && new Date(waived).getTime() > Date.now()) return true
-    if (process.env.BILLING_GRANDFATHER_BASIC !== 'false' && (v.grandfatheredBasic === true || v.grandfathered_basic === true)) return true
-    // Fail-open when membership fields are absent (pre-migration docs)
-    if (!status && waived === undefined) return true
-    return false
-  } catch {
-    return true
-  }
-}
-
-export const isVendorSellableLocal = isVendorSellable
 
 /**
  * Enhanced GeospatialService with Google Maps API integration
@@ -222,13 +194,6 @@ export class GeospatialService {
           // Vendor kill-switch
           const vendor = merchant.vendor as unknown as { isActive?: boolean }
           if (vendor && vendor.isActive === false) return false
-          // Membership hide-listings filter (membership.md §5): post-filter docs where vendor membership inactive.
-          // Avoid breaking PostGIS SQL — this is a soft in-memory filter, never a 402.
-          try {
-            if (vendor && !isVendorSellable(vendor)) return false
-          } catch {
-            /* fail-open */
-          }
           // BusinessZone kill-switch
           const bz = (merchant as unknown as { businessZone?: { isActive?: boolean } }).businessZone
           if (bz && typeof bz === 'object' && bz.isActive === false) return false
@@ -401,13 +366,6 @@ export class GeospatialService {
           if (!merchant.merchant_latitude || !merchant.merchant_longitude) return false
           const vendor = merchant.vendor as unknown as { isActive?: boolean }
           if (vendor && vendor.isActive === false) return false
-          // Membership hide-listings filter (membership.md §5): post-filter docs where vendor membership inactive.
-          // Avoid breaking PostGIS SQL — this is a soft in-memory filter, never a 402.
-          try {
-            if (vendor && !isVendorSellable(vendor)) return false
-          } catch {
-            /* fail-open */
-          }
           const bz = (merchant as unknown as { businessZone?: { isActive?: boolean } }).businessZone
           if (bz && typeof bz === 'object' && bz.isActive === false) return false
           return true
@@ -576,13 +534,6 @@ export class GeospatialService {
           if (!merchant.merchant_latitude || !merchant.merchant_longitude) return false
           const vendor = merchant.vendor as unknown as { isActive?: boolean }
           if (vendor && vendor.isActive === false) return false
-          // Membership hide-listings filter (membership.md §5): post-filter docs where vendor membership inactive.
-          // Avoid breaking PostGIS SQL — this is a soft in-memory filter, never a 402.
-          try {
-            if (vendor && !isVendorSellable(vendor)) return false
-          } catch {
-            /* fail-open */
-          }
           const bz = (merchant as unknown as { businessZone?: { isActive?: boolean } }).businessZone
           if (bz && typeof bz === 'object' && bz.isActive === false) return false
           return true
@@ -760,25 +711,18 @@ export class GeospatialService {
 
   /**
    * Find merchants within radius using PostGIS distance calculation
-   * Uses business-zone or seller-shipping-zone coverage for homepage eligibility.
-   * Distance is retained for nearest-first ordering and merchant card metadata.
+   * This method uses PostGIS ST_Distance for accurate spatial queries
+   * Designed specifically for location-based display (not delivery calculations)
    */
-  async findMerchantsByCoveragePostGIS(params: {
+  async findMerchantsWithinRadiusPostGIS(params: {
     latitude: number
     longitude: number
-    address: {
-      country?: string | null
-      administrative_area_level_1?: string | null
-      administrative_area_level_2?: string | null
-      locality?: string | null
-      barangay?: string | null
-      postal_code?: string | null
-    }
+    radiusMeters: number
     limit?: number
     offset?: number
     categoryId?: number
   }) {
-    const { latitude, longitude, address, limit = 20, offset = 0, categoryId } = params
+    const { latitude, longitude, radiusMeters, limit = 20, offset = 0, categoryId } = params
     const startTime = Date.now()
 
     // Validate coordinates
@@ -786,139 +730,18 @@ export class GeospatialService {
       throw new Error('Invalid coordinates provided')
     }
 
+    // Validate search radius (max 100km for performance)
+    if (radiusMeters > 100000) {
+      throw new Error('Search radius cannot exceed 100km')
+    }
+
     try {
       // Create customer point for PostGIS query
       const customerPoint = `ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)`
-      const sqlText = (value: string | null | undefined) => `'${(value ?? '').replace(/'/g, "''")}'`
-      const normalizedLocation = (expression: string) =>
-        `regexp_replace(regexp_replace(regexp_replace(lower(normalize(trim(COALESCE(${expression}, '')), NFKD)), U&'[\\0300-\\036F]', '', 'g'), '[.,]', '', 'g'), '\\s+', ' ', 'g')`
-      const addressValues = {
-        country: normalizedLocation(sqlText(address.country)),
-        region: normalizedLocation(sqlText(address.administrative_area_level_1)),
-        province: normalizedLocation(sqlText(address.administrative_area_level_2 || address.administrative_area_level_1)),
-        city: normalizedLocation(sqlText(address.locality)),
-        barangay: normalizedLocation(sqlText(address.barangay)),
-        postalCode: `regexp_replace(${sqlText(address.postal_code)}, '[^0-9]', '', 'g')`,
-      }
-      const safeJsonArray = (expression: string) =>
-        `CASE WHEN jsonb_typeof(${expression}) = 'array' THEN ${expression} ELSE '[]'::jsonb END`
-      const validRing = (expression: string) => `
-        jsonb_typeof(${expression}) = 'array'
-        AND jsonb_array_length(${safeJsonArray(expression)}) >= 4
-        AND ${expression}->0 = ${expression}->(jsonb_array_length(${safeJsonArray(expression)}) - 1)
-        AND NOT EXISTS (
-          SELECT 1
-          FROM jsonb_array_elements(${safeJsonArray(expression)}) AS coordinate(value)
-          WHERE jsonb_typeof(coordinate.value) <> 'array'
-            OR jsonb_array_length(${safeJsonArray('coordinate.value')}) < 2
-            OR jsonb_typeof(coordinate.value->0) <> 'number'
-            OR jsonb_typeof(coordinate.value->1) <> 'number'
-        )
-      `
-      const validPolygon = (expression: string) => `
-        jsonb_typeof(${expression}) = 'array'
-        AND jsonb_array_length(${safeJsonArray(expression)}) > 0
-        AND NOT EXISTS (
-          SELECT 1
-          FROM jsonb_array_elements(${safeJsonArray(expression)}) AS ring(value)
-          WHERE NOT (${validRing('ring.value')})
-        )
-      `
-      const validGeoJson = (expression: string) => `
-        jsonb_typeof(${expression}) = 'object'
-        AND ${expression}->>'type' IN ('Polygon', 'MultiPolygon')
-        AND CASE
-          WHEN ${expression}->>'type' = 'Polygon'
-            THEN ${validPolygon(`${expression}->'coordinates'`)}
-          WHEN ${expression}->>'type' = 'MultiPolygon'
-            THEN jsonb_typeof(${expression}->'coordinates') = 'array'
-              AND jsonb_array_length(${safeJsonArray(`${expression}->'coordinates'`)}) > 0
-              AND NOT EXISTS (
-                SELECT 1
-                FROM jsonb_array_elements(${safeJsonArray(`${expression}->'coordinates'`)}) AS polygon(value)
-                WHERE NOT (${validPolygon('polygon.value')})
-              )
-          ELSE false
-        END
-      `
-      const businessGeometry = `COALESCE(NULLIF(bz.boundary_geometry, 'null'::jsonb), bz.boundary)`
-      const coveragePredicate = `
-        (
-          CASE
-            WHEN ${validGeoJson(businessGeometry)}
-              THEN ST_Covers(
-                ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${businessGeometry}::text), 4326)),
-                ${customerPoint}
-              )
-            ELSE false
-          END
-          OR EXISTS (
-            SELECT 1
-            FROM seller_shipping_zones ssz
-            WHERE ssz.merchant_id = m.id
-              AND ssz.enabled = true
-              AND (
-                CASE
-                  WHEN ${validGeoJson('ssz.geometry')}
-                    THEN ST_Covers(
-                      ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(ssz.geometry::text), 4326)),
-                      ${customerPoint}
-                    )
-                  ELSE false
-                END
-                OR (
-                  ${addressValues.country} IN ('ph', 'philippines')
-                  AND EXISTS (
-                    SELECT 1
-                    FROM jsonb_array_elements(
-                      CASE WHEN jsonb_typeof(ssz.areas) = 'array' THEN ssz.areas ELSE '[]'::jsonb END
-                    ) AS area(value)
-                    WHERE
-                      (NULLIF(${normalizedLocation("area.value->>'region'")}, '') IS NULL
-                        OR ${normalizedLocation("area.value->>'region'")} = ${addressValues.region})
-                      AND (NULLIF(${normalizedLocation("area.value->>'province'")}, '') IS NULL
-                        OR ${normalizedLocation("area.value->>'province'")} = ${addressValues.province})
-                      AND (NULLIF(${normalizedLocation("area.value->>'city'")}, '') IS NULL
-                        OR ${normalizedLocation("area.value->>'city'")} = ${addressValues.city})
-                      AND (
-                        jsonb_typeof(area.value->'barangays') IS DISTINCT FROM 'array'
-                        OR jsonb_array_length(
-                          CASE WHEN jsonb_typeof(area.value->'barangays') = 'array'
-                            THEN area.value->'barangays' ELSE '[]'::jsonb END
-                        ) = 0
-                        OR EXISTS (
-                          SELECT 1
-                          FROM jsonb_array_elements_text(
-                            CASE WHEN jsonb_typeof(area.value->'barangays') = 'array'
-                              THEN area.value->'barangays' ELSE '[]'::jsonb END
-                          ) AS barangay(value)
-                          WHERE ${normalizedLocation('barangay.value')} = ${addressValues.barangay}
-                        )
-                      )
-                      AND (
-                        jsonb_typeof(area.value->'postalCodes') IS DISTINCT FROM 'array'
-                        OR jsonb_array_length(
-                          CASE WHEN jsonb_typeof(area.value->'postalCodes') = 'array'
-                            THEN area.value->'postalCodes' ELSE '[]'::jsonb END
-                        ) = 0
-                        OR EXISTS (
-                          SELECT 1
-                          FROM jsonb_array_elements_text(
-                            CASE WHEN jsonb_typeof(area.value->'postalCodes') = 'array'
-                              THEN area.value->'postalCodes' ELSE '[]'::jsonb END
-                          ) AS postal_code(value)
-                          WHERE regexp_replace(postal_code.value, '[^0-9]', '', 'g') = ${addressValues.postalCode}
-                        )
-                      )
-                  )
-                )
-              )
-          )
-        )
-      `
 
       console.log(`🔍 PostGIS Query Debug:`, {
         customerPoint,
+        radiusMeters,
         limit,
         offset
       })
@@ -938,10 +761,6 @@ export class GeospatialService {
           v.average_rating as vendor_average_rating,
           v.total_orders as vendor_total_orders,
           v.cuisine_types as vendor_cuisine_types,
-          -- Vendor owner (display name for merchant cards)
-          u.id as vendor_owner_id,
-          u.first_name as vendor_owner_first_name,
-          u.last_name as vendor_owner_last_name,
           -- Merchant Categories (IDs)
           COALESCE(
             (
@@ -977,9 +796,6 @@ export class GeospatialService {
           vl.alt as vendor_logo_alt
         FROM merchants m
         LEFT JOIN vendors v ON m.vendor_id = v.id
-        -- Owner display name: same relationship depth as vendor.logo/upload
-        -- population (vendors.user -> users). Required by merchant cards.
-        LEFT JOIN users u ON u.id = v.user_id
         LEFT JOIN business_zones bz ON m.business_zone_id = bz.id
         LEFT JOIN media mt ON m.media_thumbnail_id = mt.id
         LEFT JOIN media ms ON m.media_store_front_image_id = ms.id
@@ -994,9 +810,12 @@ export class GeospatialService {
           AND m.is_active = true
           AND m.is_accepting_orders = true
           AND v.is_active = true
-          AND v.verification_status = 'verified'
           AND (m.business_zone_id IS NULL OR bz.is_active = true)
-          AND ${coveragePredicate}
+          AND ST_DWithin(
+            ST_Transform(ST_GeomFromGeoJSON(m.merchant_coordinates::text), 3857),
+            ST_Transform(${customerPoint}, 3857),
+            ${radiusMeters}
+          )
           ${categoryId ? `AND EXISTS (
             SELECT 1 FROM merchants_rels mr2
             WHERE mr2.parent_id = m.id
@@ -1073,18 +892,13 @@ export class GeospatialService {
             row.avg_delivery_time_minutes || undefined
           ),
           merchant_categories: merchantCategoryIds,
-          // Vendor information (incl. owner display name for cards)
+          // Vendor information
           vendor: {
             id: row.vendor_id,
             businessName: row.vendor_business_name,
             average_rating: row.vendor_average_rating,
             total_orders: row.vendor_total_orders,
             cuisineTypes: row.vendor_cuisine_types,
-            user: row.vendor_owner_id ? {
-              id: row.vendor_owner_id,
-              firstName: row.vendor_owner_first_name,
-              lastName: row.vendor_owner_last_name,
-            } : null,
             logo: row.vendor_logo_id ? {
               id: row.vendor_logo_id,
               cloudinary_public_id: row.vendor_logo_cloudinary_public_id,
@@ -1096,16 +910,6 @@ export class GeospatialService {
             } : null
           } as unknown as Vendor
         } as MerchantWithDistance
-      })
-
-      // Membership hide-listings post-filter (membership.md §5): drop rows whose vendor is not sellable.
-      // Fail-open for bare-id vendors (no membership fields to judge → isVendorSellable returns true).
-      const visibleMerchants = merchantsWithDistance.filter((m) => {
-        try {
-          return isVendorSellableLocal((m as MerchantWithDistance).vendor)
-        } catch {
-          return true
-        }
       })
 
       // Get total count for pagination
@@ -1124,9 +928,12 @@ export class GeospatialService {
           AND m.is_active = true
           AND m.is_accepting_orders = true
           AND v.is_active = true
-          AND v.verification_status = 'verified'
           AND (m.business_zone_id IS NULL OR bz.is_active = true)
-          AND ${coveragePredicate}
+          AND ST_DWithin(
+            ST_Transform(ST_GeomFromGeoJSON(m.merchant_coordinates::text), 3857),
+            ST_Transform(${customerPoint}, 3857),
+            ${radiusMeters}
+          )
           ${categoryId ? `AND EXISTS (
             SELECT 1 FROM merchants_rels mr2
             WHERE mr2.parent_id = m.id
@@ -1140,7 +947,7 @@ export class GeospatialService {
       const queryTime = endTime - startTime
 
       return {
-        merchants: visibleMerchants,
+        merchants: merchantsWithDistance,
         totalCount,
         pagination: {
           totalDocs: totalCount,
@@ -1155,21 +962,21 @@ export class GeospatialService {
         },
         performance: {
           queryTimeMs: queryTime,
-          searchRadius: null,
-          eligibleMerchantCount: visibleMerchants.length,
-          proximityScore: visibleMerchants.length > 0
-            ? visibleMerchants.reduce((sum, m) => sum + (1 / (m.distanceKm + 1)), 0) / visibleMerchants.length
+          searchRadius: radiusMeters,
+          withinSearchRadius: merchantsWithDistance.length,
+          proximityScore: merchantsWithDistance.length > 0 
+            ? merchantsWithDistance.reduce((sum, m) => sum + (1 / (m.distanceKm + 1)), 0) / merchantsWithDistance.length 
             : 0,
           optimizationUsed: 'postgis_spatial_index'
         }
       }
 
     } catch (error) {
-      console.error('🚨 Error in findMerchantsByCoveragePostGIS:', error)
+      console.error('🚨 Error in findMerchantsWithinRadiusPostGIS:', error)
       console.error('🔍 Error details:', {
         message: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
-        params: { latitude, longitude, limit, offset }
+        params: { latitude, longitude, radiusMeters, limit, offset }
       })
       throw new Error(`Failed to find merchants using PostGIS: ${error instanceof Error ? error.message : 'Unknown error'}`)
     }

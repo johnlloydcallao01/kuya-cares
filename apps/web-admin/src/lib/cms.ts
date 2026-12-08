@@ -10,8 +10,8 @@ import { env } from './env';
 // ========================================
 
 export const cmsConfig = {
-  apiUrl: env.NEXT_PUBLIC_API_URL || 'https://cms.kuyacares.com/api',
-  serverUrl: env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'https://cms.kuyacares.com',
+  apiUrl: env.NEXT_PUBLIC_API_URL || 'https://cms.tap2goph.com/api',
+  serverUrl: env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'https://cms.tap2goph.com',
   collections: {
     posts: 'posts',
     media: 'media',
@@ -37,7 +37,7 @@ export async function cmsApiFetch(path: string, options: RequestInit = {}): Prom
   let token: string | null = null;
   if (typeof window !== 'undefined') {
     token =
-      localStorage.getItem('kuyacares_auth_token_admin') ?? localStorage.getItem('admin_auth_token');
+      localStorage.getItem('tap2go_auth_token_admin') ?? localStorage.getItem('admin_auth_token');
   }
 
   const headers = new Headers(options.headers);

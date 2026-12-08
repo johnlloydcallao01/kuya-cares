@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 
 /**
- * Terms and Conditions Page - Legal terms for the Kuya Cares marketplace
+ * Terms and Conditions Page - Legal terms for Tap2Go food delivery service
  * Features comprehensive terms with minimal design
  */
 export default function TermsPage() {
@@ -28,7 +28,7 @@ export default function TermsPage() {
     <div className="min-h-screen bg-gray-50 pb-20">
       {/* Header */}
       <div className="bg-white">
-        <div className="px-[10px] py-3">
+        <div className="max-w-7xl mx-auto px-2.5 py-3">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Terms and Conditions</h1>
@@ -38,7 +38,7 @@ export default function TermsPage() {
         </div>
       </div>
 
-      <div className="px-[10px] py-4">
+      <div className="max-w-7xl mx-auto px-2.5 py-4">
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Navigation Sidebar */}
           <div className="lg:w-1/4">
@@ -51,7 +51,7 @@ export default function TermsPage() {
                     onClick={() => setActiveSection(section.id)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center space-x-2 ${
                       activeSection === section.id
-                        ? 'bg-[#239459] text-white'
+                        ? 'bg-[#eba236] text-white'
                         : 'text-gray-700 hover:bg-gray-100'
                     }`}
                   >
@@ -71,15 +71,15 @@ export default function TermsPage() {
                   <h2 className="text-xl font-semibold text-gray-900 mb-4">Overview</h2>
                   <div className="prose prose-gray max-w-none">
                     <p className="text-gray-600 mb-4">
-                      Welcome to Kuya Cares, a marketplace connecting customers with local merchants in the Philippines. These Terms and Conditions (&quot;Terms&quot;) govern your use of our website, mobile application, and services.
+                      Welcome to Tap2Go, your premier food delivery platform in the Philippines. These Terms and Conditions (&quot;Terms&quot;) govern your use of our website, mobile application, and services.
                     </p>
                     <p className="text-gray-600 mb-4">
-                      By accessing or using Kuya Cares, you agree to be bound by these Terms. If you do not agree with any part of these terms, you may not use our services.
+                      By accessing or using Tap2Go, you agree to be bound by these Terms. If you do not agree with any part of these terms, you may not use our services.
                     </p>
                     <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-4">
                       <h4 className="font-semibold text-yellow-800 mb-2">Important Notice</h4>
                       <p className="text-yellow-700 text-sm">
-                        Please read these terms carefully before using our services. Your continued use of Kuya Cares constitutes acceptance of these terms.
+                        Please read these terms carefully before using our services. Your continued use of Tap2Go constitutes acceptance of these terms.
                       </p>
                     </div>
                   </div>
@@ -109,12 +109,12 @@ export default function TermsPage() {
                   <h2 className="text-xl font-semibold text-gray-900 mb-4">Our Services</h2>
                   <div className="prose prose-gray max-w-none">
                     <p className="text-gray-600 mb-4">
-                      Kuya Cares provides an online platform that connects customers with local merchants for product ordering and delivery services.
+                      Tap2Go provides an online platform that connects customers with local restaurants and food establishments for food ordering and delivery services.
                     </p>
                     <h4 className="font-semibold text-gray-900 mb-2">Service Description</h4>
                     <ul className="list-disc list-inside text-gray-600 mb-4 space-y-1">
-                      <li>Online marketplace for merchant products</li>
-                      <li>Merchant discovery and product browsing</li>
+                      <li>Online food ordering platform</li>
+                      <li>Restaurant discovery and menu browsing</li>
                       <li>Order processing and payment handling</li>
                       <li>Delivery coordination and tracking</li>
                       <li>Customer support services</li>
@@ -156,7 +156,7 @@ export default function TermsPage() {
                   <div className="prose prose-gray max-w-none">
                     <h4 className="font-semibold text-gray-900 mb-2">Order Placement</h4>
                     <p className="text-gray-600 mb-4">
-                      When you place an order through our platform, you are making an offer to purchase items from the merchant. Orders are subject to acceptance by the merchant.
+                      When you place an order through our platform, you are making an offer to purchase food items from the restaurant. Orders are subject to acceptance by the restaurant.
                     </p>
                     <h4 className="font-semibold text-gray-900 mb-2">Pricing and Fees</h4>
                     <ul className="list-disc list-inside text-gray-600 mb-4 space-y-1">
@@ -188,7 +188,7 @@ export default function TermsPage() {
                     <h4 className="font-semibold text-gray-900 mb-2">Delivery Times</h4>
                     <ul className="list-disc list-inside text-gray-600 mb-4 space-y-1">
                       <li>Estimated delivery times are approximate and may vary</li>
-                      <li>Delivery times depend on merchant preparation time, distance, and traffic conditions</li>
+                      <li>Delivery times depend on restaurant preparation time, distance, and traffic conditions</li>
                       <li>We are not liable for delays caused by circumstances beyond our control</li>
                     </ul>
                     <h4 className="font-semibold text-gray-900 mb-2">Delivery Requirements</h4>
@@ -232,7 +232,7 @@ export default function TermsPage() {
                     </p>
                     <h4 className="font-semibold text-gray-900 mb-2">Food Quality and Safety</h4>
                     <p className="text-gray-600 mb-4">
-                      Merchants are responsible for product quality, safety, and preparation. We are not liable for product-related issues, allergic reactions, or foodborne illnesses.
+                      Restaurants are responsible for food quality, safety, and preparation. We are not liable for food-related issues, allergic reactions, or foodborne illnesses.
                     </p>
                     <h4 className="font-semibold text-gray-900 mb-2">Limitation of Liability</h4>
                     <p className="text-gray-600 mb-4">
@@ -292,7 +292,7 @@ export default function TermsPage() {
                         If you have questions about these Terms, please contact us:
                       </p>
                       <ul className="text-gray-600 space-y-1">
-                        <li>Email: legal@kuyacares.com</li>
+                        <li>Email: legal@tap2go.com</li>
                         <li>Phone: +63 2 8123 4567</li>
                         <li>Address: Makati City, Metro Manila, Philippines</li>
                       </ul>
@@ -304,13 +304,13 @@ export default function TermsPage() {
 
             {/* Quick Actions */}
             <div className="mt-6 flex flex-wrap gap-3">
-              <button className="bg-white text-[#239459] border border-[#239459] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#239459] hover:text-white transition-colors">
+              <button className="bg-white text-[#eba236] border border-[#eba236] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#eba236] hover:text-white transition-colors">
                 Download PDF
               </button>
-              <button className="bg-white text-[#239459] border border-[#239459] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#239459] hover:text-white transition-colors">
+              <button className="bg-white text-[#eba236] border border-[#eba236] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#eba236] hover:text-white transition-colors">
                 Print Terms
               </button>
-              <button className="bg-white text-[#239459] border border-[#239459] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#239459] hover:text-white transition-colors">
+              <button className="bg-white text-[#eba236] border border-[#eba236] px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#eba236] hover:text-white transition-colors">
                 Contact Legal Team
               </button>
             </div>

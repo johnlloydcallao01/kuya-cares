@@ -248,15 +248,3 @@ ios/Flipper/
 
 # Watchman
 .watchmanconfig
-
-# Sensitive / local-only (never push to GitHub)
-keys/
-*.jks
-*.pem
-passwords.txt
-*.tar.gz
-*.backup
-*.backup.*
-tsc_out.txt
-**/backups/*.gz
-**/backups/*.json

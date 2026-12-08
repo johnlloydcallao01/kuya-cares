@@ -13,16 +13,11 @@ import { FlatUserRegistrationSchema, type FlatUserRegistrationData } from '@/ser
 export default function RegisterPage(): React.ReactNode {
   const router = useRouter();
 
-  // ðŸš€ ALL HOOKS MUST BE CALLED BEFORE ANY EARLY RETURNS
+  // 🚀 ALL HOOKS MUST BE CALLED BEFORE ANY EARLY RETURNS
   const [isSignUp] = useState(true); // Always true for register page
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
-  const [membershipRegistrationCreated, setMembershipRegistrationCreated] = useState(false);
-  // Members-only app: every registration creates a unified member account
-  // (private-circle account — buys + sells — with a companion food-ordering
-  // profile provisioned automatically). No customer option on apps/web.
-  const [inviteCode, setInviteCode] = useState('');
 
   // Helper function to get initial form data
   const getInitialFormData = () => {
@@ -171,7 +166,6 @@ export default function RegisterPage(): React.ReactNode {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setMembershipRegistrationCreated(false);
     setIsLoading(true);
 
     try {
@@ -201,7 +195,7 @@ export default function RegisterPage(): React.ReactNode {
       }
 
       // CORS is completely disabled on the CMS - use direct URL
-      const registrationUrl = 'https://cms.kuyacares.com/api/customer-register';
+      const registrationUrl = 'https://cms.tap2goph.com/api/customer-register';
 
       // Build payload excluding non-processed fields
       const derivedUsername = (formData.email || '').split('@')[0] || (formData.username || '');
@@ -214,10 +208,6 @@ export default function RegisterPage(): React.ReactNode {
         username: derivedUsername,
         password: formData.password,
         agreeToTerms: (formData as any).agreeToTerms,
-        // Members-only app: always register as member (member users row +
-        // companion customers row). No customer option on apps/web.
-        role: 'member',
-        ...(inviteCode.trim() !== '' ? { inviteCode: inviteCode.trim() } : {}),
       };
 
       const response = await fetch(registrationUrl, {
@@ -230,22 +220,13 @@ export default function RegisterPage(): React.ReactNode {
 
       if (response.ok) {
         const result = await response.json();
-        console.log('âœ… REGISTRATION SUCCESS:', result.message || 'Registration successful');
-
-        if (result?.data?.user?.role === 'member') {
-          setMembershipRegistrationCreated(true);
-          setErrors({
-            success: 'Your account has been created. Sign in to complete the one-time membership payment and activate your account.',
-          });
-          return;
-        }
+        console.log('✅ REGISTRATION SUCCESS:', result.message || 'Registration successful');
 
         // Reset form after successful registration
         setFormData(getInitialFormData());
-        setInviteCode('');
 
         // Show success state in UI instead of popup
-        setErrors({ success: result.message || 'Registration successful! Your member account has been created.' });
+        setErrors({ success: result.message || 'Registration successful! Your customer account has been created.' });
       } else {
         // Try to get the response text first, then parse as JSON
         const responseText = await response.text();
@@ -260,14 +241,7 @@ export default function RegisterPage(): React.ReactNode {
         // Show more specific error messages based on error type
         let errorMessage = 'Registration failed. Please try again.';
 
-        if (
-          error?.accountCreated === true &&
-          error?.membershipStatus === 'pending_payment'
-        ) {
-          setMembershipRegistrationCreated(true);
-          errorMessage =
-            'Your account was created, but checkout could not start. Sign in and retry your one-time membership payment.';
-        } else if (error?.type === 'duplicate') {
+        if (error?.type === 'duplicate') {
           errorMessage = error.message || `This ${error.field || 'information'} is already registered. Please use different information.`;
         } else if (error?.type === 'validation') {
           errorMessage = error.message || 'Please check your form data and try again.';
@@ -283,12 +257,9 @@ export default function RegisterPage(): React.ReactNode {
         }
 
         showError(errorMessage);
-        if (error?.field && typeof error.field === 'string') {
-          setErrors({ general: errorMessage, [error.field]: error.message || errorMessage });
-        }
       }
     } catch (error) {
-      console.error('âŒ REGISTRATION ERROR:', error);
+      console.error('❌ REGISTRATION ERROR:', error);
       showError('Network error. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
@@ -306,7 +277,7 @@ export default function RegisterPage(): React.ReactNode {
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium">
-                ðŸš§ Debug Mode Active: Forms are pre-filled with test data
+                🚧 Debug Mode Active: Forms are pre-filled with test data
               </p>
               <p className="text-xs mt-1">
                 Set NEXT_PUBLIC_DEBUG_FORMS=false in .env.local to disable
@@ -344,14 +315,14 @@ export default function RegisterPage(): React.ReactNode {
               <div className="mb-8">
                 <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-4">
                   <Image
-                    src="/kuya-cares.png"
-                    alt="Kuya Cares Logo"
+                    src="/logo.png"
+                    alt="Calsiter Inc Logo"
                     width={64}
                     height={64}
                     style={{ objectFit: 'contain' }}
                   />
                 </div>
-                <h1 className="text-3xl font-bold mb-2">Kuya Cares</h1>
+                <h1 className="text-3xl font-bold mb-2">Tap2Go</h1>
                 <p className="text-blue-100">Food Delivery from Laguna</p>
               </div>
 
@@ -372,7 +343,7 @@ export default function RegisterPage(): React.ReactNode {
                     <i className="fa fa-certificate text-sm"></i>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-1">Trusted Merchants</h3>
+                    <h3 className="font-semibold mb-1">Trusted Restaurants</h3>
                     <p className="text-blue-100 text-sm">Curated local favorites from verified partners</p>
                   </div>
                 </div>
@@ -423,8 +394,8 @@ export default function RegisterPage(): React.ReactNode {
               {/* Desktop Header */}
               <div className="hidden lg:block text-center mb-8">
                 <Image
-                  src="/kuya-cares.png"
-                  alt="Kuya Cares Logo"
+                  src="/logo.png"
+                  alt="Tap2Go Logo"
                   width={64}
                   height={64}
                   className="mx-auto mb-3"
@@ -434,24 +405,22 @@ export default function RegisterPage(): React.ReactNode {
                   Create Your Account
                 </h2>
                 <p className="text-gray-600">
-                  Members only — join the circle, food ordering included
+                  One Tap, Brings Yum
                 </p>
               </div>
 
               {/* Mobile Form Header */}
               <div className="lg:hidden text-center mb-6">
                 <Image
-                  src="/kuya-cares.png"
-                  alt="Kuya Cares Logo"
+                  src="/logo.png"
+                  alt="Tap2Go Logo"
                   width={64}
                   height={64}
                   className="mx-auto mb-3"
                   style={{ objectFit: 'contain' }}
                 />
                 <h2 className="text-xl font-bold text-gray-900 mb-1">Create Account</h2>
-                <p className="text-gray-600 text-sm">
-                  Members only — join the circle, food ordering included
-                </p>
+                <p className="text-gray-600 text-sm">One Tap, Brings Yum</p>
               </div>
 
               {/* Error Messages */}
@@ -461,15 +430,6 @@ export default function RegisterPage(): React.ReactNode {
                     <i className="fa fa-exclamation-circle text-red-500 mr-2"></i>
                     <p className="text-red-700 text-sm">{errors.general}</p>
                   </div>
-                  {membershipRegistrationCreated && (
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/signin?redirect=${encodeURIComponent('/membership/payment')}`)}
-                      className="mt-3 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900"
-                    >
-                      Sign in to complete membership payment
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -480,15 +440,6 @@ export default function RegisterPage(): React.ReactNode {
                     <i className="fa fa-check-circle text-green-500 mr-2"></i>
                     <p className="text-green-700 text-sm">{errors.success}</p>
                   </div>
-                  {membershipRegistrationCreated && (
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/signin?redirect=${encodeURIComponent('/membership/payment')}`)}
-                      className="mt-3 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-900"
-                    >
-                      Sign in and pay membership fee
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -622,42 +573,6 @@ export default function RegisterPage(): React.ReactNode {
 
                   
 
-                  {/* Account Type Section — members-only, fixed */}
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4 border-b border-gray-200 pb-2">
-                      Account Type
-                    </h3>
-                    <div className="p-4 border border-[#239459] bg-green-50 rounded-xl ring-2 ring-[#239459]/20 dark:bg-green-950/40 dark:border-green-700">
-                      <p className="font-semibold text-gray-900 dark:text-green-100">Member</p>
-                      <p className="text-sm text-gray-600 mt-1 dark:text-gray-200">
-                        Members only — join the private circle: buy &amp; sell, plus food ordering.
-                        Admins supervise members from this same app.
-                      </p>
-                    </div>
-                    <div className="mt-4">
-                        <label className="block text-sm font-normal mb-2" style={{ color: '#555' }}>
-                          Invite Code (optional)
-                        </label>
-                        <input
-                          type="text"
-                          name="inviteCode"
-                          value={inviteCode}
-                          onChange={(e) => {
-                            setInviteCode(e.target.value);
-                            if (errors['inviteCode']) {
-                              setErrors(prev => ({ ...prev, inviteCode: '' }));
-                            }
-                          }}
-                          className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#201a7c]/20 focus:border-[#201a7c] transition-all duration-200 text-gray-900 bg-gray-50 focus:bg-white uppercase"
-                          placeholder="e.g. KUYA-ABC123"
-                        />
-                        <p className="mt-1 text-xs text-gray-500">
-                          Have an invite from a member? Enter it here — otherwise leave blank.
-                        </p>
-                        {renderFieldError('inviteCode')}
-                      </div>
-                  </div>
-
                   {/* Terms Agreement */}
                   <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-xl">
                     <input
@@ -670,9 +585,9 @@ export default function RegisterPage(): React.ReactNode {
                     />
                     <label className="text-sm text-gray-600">
                       I agree to the{' '}
-                      <a href="#" className="text-[#239459] hover:underline font-medium">Terms of Service</a>
+                      <a href="#" className="text-[#eba336] hover:underline font-medium">Terms of Service</a>
                       {' '}and{' '}
-                      <a href="#" className="text-[#239459] hover:underline font-medium">Privacy Policy</a>
+                      <a href="#" className="text-[#eba336] hover:underline font-medium">Privacy Policy</a>
                     </label>
                   </div>
                 </div>
@@ -682,7 +597,7 @@ export default function RegisterPage(): React.ReactNode {
                   type="submit"
                   disabled={isLoading}
 
-                  className="w-full bg-[#239459] text-white py-4 px-6 rounded-xl font-semibold transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.02]"
+                  className="w-full bg-[#eba336] text-white py-4 px-6 rounded-xl font-semibold transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.02]"
                 >
                   {isLoading ? (
                     <div className="flex items-center justify-center">
@@ -711,7 +626,7 @@ export default function RegisterPage(): React.ReactNode {
                   </p>
                   <button
                     onClick={navigateToSignin}
-                    className="mt-2 text-[#239459] font-semibold hover:text-[#d68e2d] transition-colors duration-200"
+                    className="mt-2 text-[#eba336] font-semibold hover:text-[#d68e2d] transition-colors duration-200"
                   >
                     Sign In Instead
                   </button>

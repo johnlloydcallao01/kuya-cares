@@ -15,10 +15,8 @@ export interface User {
   middleName?: string | null;
   nameExtension?: string | null;
   username?: string | null;
-  phone?: string | null;
-  role: 'admin' | 'customer' | 'member' | 'instructor';
+  role: 'admin' | 'instructor' | 'customer';
   isActive?: boolean | null;
-  memberMembershipStatus?: 'pending_payment' | 'active' | null;
   createdAt: string;
   updatedAt: string;
   loginAttempts?: number | null;
@@ -79,7 +77,6 @@ export interface LoginCredentials {
 
 export interface AuthState {
   user: User | null;
-  token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   isInitialized: boolean;
@@ -90,7 +87,6 @@ export interface AuthContextType extends AuthState {
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
-  updateUser: (user: User) => void;
   clearError: () => void;
   checkAuthStatus: () => Promise<boolean>;
 }

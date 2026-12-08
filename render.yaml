@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: kuya-cares-cms
+    name: tap2go-cms
     runtime: node
     plan: starter
     region: singapore
@@ -24,7 +24,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: CLOUDINARY_CLOUD_NAME
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY
         sync: false

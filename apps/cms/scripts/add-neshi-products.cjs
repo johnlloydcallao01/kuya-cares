@@ -24,7 +24,7 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const API_URL = process.env.PAYLOAD_API_URL || 'https://cms.kuyacares.com/api';
+const API_URL = process.env.PAYLOAD_API_URL || 'https://cms.tap2goph.com/api';
 const API_KEY = process.env.PAYLOAD_API_KEY;
 
 const VENDOR_ID = 7; // NE SHI Snack Bar

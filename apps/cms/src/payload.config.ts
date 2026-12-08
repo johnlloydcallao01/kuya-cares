@@ -1,5 +1,6 @@
 // storage-adapter-import-placeholder
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { preserveExistingSchema } from './db/preserveExistingSchema'
 import { payloadCloudPlugin } from '@payloadcms/payload-cloud'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage'
@@ -15,16 +16,8 @@ import { merchantLocationBasedProductCategoriesHandler } from './endpoints/merch
 import { effectiveModifiersHandler } from './endpoints/effectiveModifiers'
 import { merchantProductDetailHandler } from './endpoints/merchantProductDetail'
 import { sendOrderHelp } from './endpoints/sendOrderHelp'
-import {
-  createSupportTicketHandler,
-  getSupportTicketThreadHandler,
-  listSupportTicketsHandler,
-  replySupportTicketHandler,
-  updateSupportTicketStatusHandler,
-} from './endpoints/supportTickets'
+import { spaBookingRequestHandler } from './endpoints/spaBookingRequest'
 import { paymongoWebhook } from './endpoints/paymongoWebhook'
-import { paymongoMembershipWebhook } from './endpoints/paymongoMembershipWebhook'
-import { stripeMembershipWebhook } from './endpoints/stripeMembershipWebhook'
 import { deliveryQuoteHandler } from './endpoints/deliveryQuote'
 import { deliveryBookHandler } from './endpoints/deliveryBook'
 import { deliveryCancelHandler } from './endpoints/deliveryCancel'
@@ -32,22 +25,12 @@ import { deliveryTrackHandler } from './endpoints/deliveryTrack'
 import { lalamoveWebhookHandler } from './endpoints/lalamoveWebhook'
 import { couponsValidateHandler } from './endpoints/couponsValidate'
 import { couponsAttachHandler } from './endpoints/couponsAttach'
-import { couponsMaintainHandler } from './endpoints/couponsMaintain'
-import { pointsSweepHandler } from './endpoints/pointsSweep'
-import { walletBalanceHandler } from './endpoints/walletBalance'
-import { walletHistoryHandler } from './endpoints/walletHistory'
-import { walletTopupHandler } from './endpoints/walletTopup'
-import { walletPayHandler } from './endpoints/walletPay'
-import { walletWithdrawHandler } from './endpoints/walletWithdraw'
 import { CouponService, roundMoney } from './services/CouponService'
 import type { PayloadRequest } from 'payload'
 import type { User as PayloadUser } from './payload-types'
 // import sharp from 'sharp'
 
 import { Users } from './collections/Users'
-import { NotificationPreferences } from './collections/NotificationPreferences'
-import { Devices } from './collections/Devices'
-import { PaymentMethods } from './collections/PaymentMethods'
 import { Customers } from './collections/Customers'
 import { Admins } from './collections/Admins'
 import { UserEvents } from './collections/UserEvents'
@@ -64,7 +47,6 @@ import { UserNotifications } from './collections/UserNotifications'
 import { BusinessZones } from './collections/BusinessZones'
 import { Vendors } from './collections/Vendors'
 import { Merchants } from './collections/Merchants'
-import { SellerShippingZones } from './collections/SellerShippingZones'
 import { MerchantCategories } from './collections/MerchantCategories'
 import { ProductCategories } from './collections/ProductCategories'
 import { Products } from './collections/Products'
@@ -78,32 +60,9 @@ import { OrderTracking } from './collections/OrderTracking'
 import { DriverAssignments } from './collections/DriverAssignments'
 import { DeliveryBookings } from './collections/DeliveryBookings'
 import { OrderDiscounts } from './collections/OrderDiscounts'
-import { Wallets } from './collections/Wallets'
-import { WalletTransactions } from './collections/WalletTransactions'
-import { WalletTopups } from './collections/WalletTopups'
 import { Coupons } from './collections/Coupons'
-import { CouponClaims } from './collections/CouponClaims'
-import { PointRules } from './collections/PointRules'
-import { Rewards } from './collections/Rewards'
-import { Achievements } from './collections/Achievements'
-import { UserAchievements } from './collections/UserAchievements'
 import { CouponRedemptions } from './collections/CouponRedemptions'
 import { Reviews } from './collections/Reviews'
-import { SupportTickets } from './collections/SupportTickets'
-import { SupportTicketMessages } from './collections/SupportTicketMessages'
-import { MembershipPlans } from './collections/MembershipPlans'
-import { VendorSubscriptions } from './collections/VendorSubscriptions'
-import { SubscriptionInvoices } from './collections/SubscriptionInvoices'
-import { CommissionRules } from './collections/CommissionRules'
-import { VendorCommissionEntries } from './collections/VendorCommissionEntries'
-import { VendorWithdrawalRequests } from './collections/VendorWithdrawalRequests'
-import { VendorEntitlements } from './collections/VendorEntitlements'
-import { MembershipAuditLog } from './collections/MembershipAuditLog'
-// Private members-only marketplace (unified buy+sell)
-import { MemberInvites } from './collections/MemberInvites'
-import { MemberListings } from './collections/MemberListings'
-import { MemberOrders } from './collections/MemberOrders'
-import { MemberMembershipPayments } from './collections/MemberMembershipPayments'
 
 // Product Management Collections
 import { ProdAttributes } from './collections/ProdAttributes'
@@ -144,9 +103,6 @@ export default buildConfig({
   collections: [
     // User Management
     Users,
-    NotificationPreferences,
-    Devices,
-    PaymentMethods,
     Customers,
     Admins,
     UserEvents,
@@ -167,7 +123,6 @@ export default buildConfig({
     BusinessZones,
     Vendors,
     Merchants,
-    SellerShippingZones,
     Drivers,
     MerchantCategories,
     ProductCategories,
@@ -183,15 +138,7 @@ export default buildConfig({
     DriverAssignments,
     DeliveryBookings,
     OrderDiscounts,
-    Wallets,
-    WalletTransactions,
-    WalletTopups,
     Coupons,
-    CouponClaims,
-    PointRules,
-    Rewards,
-    Achievements,
-    UserAchievements,
     CouponRedemptions,
     Reviews,
 
@@ -218,26 +165,6 @@ export default buildConfig({
     TagGroupMemberships,
     RecentViews,
     Wishlists,
-
-    // Support System
-    SupportTickets,
-    SupportTicketMessages,
-
-    // Membership System (Phase 0 — scaffolding, no enforcement)
-    MembershipPlans,
-    VendorSubscriptions,
-    SubscriptionInvoices,
-    CommissionRules,
-    VendorCommissionEntries,
-    VendorWithdrawalRequests,
-    VendorEntitlements,
-    MembershipAuditLog,
-
-    // Private members-only marketplace (unified buy+sell)
-    MemberInvites,
-    MemberListings,
-    MemberOrders,
-    MemberMembershipPayments,
   ],
   globals: [
     SystemSettings,
@@ -253,6 +180,9 @@ export default buildConfig({
     process.env.WEB_PROD_URL,
     // Local web app development
     process.env.WEB_LOCAL_URL,
+    // Spa Central Massage website
+    process.env.SPA_WEB_PROD_URL,
+    process.env.SPA_WEB_LOCAL_URL,
     // Local driver app development
     process.env.WEB_DRIVER_LOCAL_URL,
     // Local mobile customer app development
@@ -265,7 +195,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
-    push: false,
+    beforeSchemaInit: [preserveExistingSchema],
     pool: {
       connectionString: process.env.DATABASE_URI || '',
       max: Math.min(8, parseInt(process.env.DATABASE_POOL_MAX || '8')),
@@ -335,14 +265,13 @@ export default buildConfig({
             );
           }
 
-          // Security Check 3: Verify user role (customer/member web-app access;
-          // admin allowed for supervision. Service/vendor/driver stay denied.)
-          if (user.role !== 'customer' && user.role !== 'member' && user.role !== 'admin') {
+          // Security Check 3: Verify user role (customer access only for web app)
+          if (user.role !== 'customer') {
             const logContext = createAuthLogContext(requestId, req, user.id, user.email, user.role, Date.now() - startTime);
-            authLogger.logRoleViolation(logContext, 'customer|member|admin', user.role);
+            authLogger.logRoleViolation(logContext, 'customer', user.role);
 
             return Response.json({
-              error: 'Access denied. Only customers, members, and admins can access this application.',
+              error: 'Access denied. Only customers can access this application.',
               code: 'ROLE_DENIED',
               timestamp: new Date().toISOString(),
               requestId
@@ -539,9 +468,9 @@ export default buildConfig({
               },
             });
 
-const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
+            const fromEmail = process.env.RESEND_FROM_EMAIL || 'no-reply@tap2goph.com';
             const replyTo = process.env.EMAIL_REPLY_TO || fromEmail;
-            const fromName = process.env.EMAIL_FROM_NAME || 'Kuya Cares';
+            const fromName = process.env.EMAIL_FROM_NAME || 'Tap2Go';
             const apiKey = process.env.RESEND_API_KEY || '';
             const to = user.email;
             // Resolve reset URL per app / origin (production-complete)
@@ -553,16 +482,16 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
               process.env.MERCHANT_LOCAL_URL,
               process.env.WEB_PROD_URL,
               process.env.WEB_LOCAL_URL,
-              'https://admin.kuyacares.com',
-              'https://merchant.kuyacares.com',
-              'https://app.kuyacares.com',
+              'https://admin.tap2goph.com',
+              'https://merchant.tap2goph.com',
+              'https://app.tap2goph.com',
               'http://localhost:3000',
               'http://localhost:3001',
               'http://localhost:3002',
               'http://localhost:3003',
             ].filter(Boolean) as string[];
             const isAllowed = (u: string) => allowedOrigins.some(a => u.startsWith(a));
-            let baseUrl = process.env.RESET_PASSWORD_BASE_URL || 'https://app.kuyacares.com';
+            let baseUrl = process.env.RESET_PASSWORD_BASE_URL || 'https://app.tap2goph.com';
             const candidate = originHint || headerOrigin || '';
             if (candidate && isAllowed(candidate)) {
               try { baseUrl = new URL(candidate).origin; } catch {}
@@ -582,7 +511,7 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
                 body: JSON.stringify({
                   from: `${fromName} <${fromEmail}>`,
                   to,
-                  subject: 'Reset your Kuya Cares password',
+                  subject: 'Reset your Tap2Go password',
                   html: `<p>We received a request to reset your password.</p><p><a href="${resetUrl}" style="display:inline-block;padding:12px 24px;background:#000;color:#fff;border-radius:999px;text-decoration:none;font-weight:600">Reset Password</a></p><p>Or copy this link: <a href="${resetUrl}">${resetUrl}</a></p><p>This link will expire in ${ttlMinutes} minutes. If you did not request this, you can ignore this email.</p>`,
                   text: `We received a request to reset your password.\n\nUse this link to set a new password: ${resetUrl}\n\nThis link will expire in ${ttlMinutes} minutes. If you did not request this, you can ignore this email.`,
                   reply_to: replyTo,
@@ -732,9 +661,9 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
           });
 
           const apiKey = process.env.RESEND_API_KEY || '';
-          const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
+          const fromEmail = process.env.RESEND_FROM_EMAIL || 'no-reply@tap2goph.com';
           const replyTo = process.env.EMAIL_REPLY_TO || fromEmail;
-          const fromName = process.env.EMAIL_FROM_NAME || 'Kuya Cares';
+          const fromName = process.env.EMAIL_FROM_NAME || 'Tap2Go';
 
           if (apiKey && process.env.ENABLE_EMAIL_NOTIFICATIONS === 'true') {
             await fetch('https://api.resend.com/emails', {
@@ -747,7 +676,7 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
               body: JSON.stringify({
                 from: `${fromName} <${fromEmail}>`,
                 to: user.email,
-                subject: 'Your Kuya Cares password was changed',
+                subject: 'Your Tap2Go password was changed',
                 text: 'Your password has been changed successfully. If you did not make this change, contact support immediately.',
                 reply_to: replyTo,
               }),
@@ -925,6 +854,12 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
       path: '/support/order-help',
       method: 'post',
       handler: sendOrderHelp,
+    },
+
+    {
+      path: '/spa-central/booking-request',
+      method: 'post',
+      handler: spaBookingRequestHandler,
     },
 
     {
@@ -1182,18 +1117,6 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
     },
 
     {
-      path: '/paymongo-membership/webhook',
-      method: 'post',
-      handler: paymongoMembershipWebhook,
-    },
-
-    {
-      path: '/stripe-membership/webhook',
-      method: 'post',
-      handler: stripeMembershipWebhook,
-    },
-
-    {
       path: '/delivery/quote',
       method: 'post',
       handler: deliveryQuoteHandler,
@@ -1269,41 +1192,8 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
           // When coupon details are given without an order yet, the food subtotal +
           // food discount are recomputed server-side from active cart items.
           if (orderId !== undefined && orderId !== null && String(orderId) !== '') {
-            if (!['customer', 'member'].includes(String(req.user.role))) {
-              return Response.json({ error: 'Only a customer can pay for an order.' }, { status: 403 });
-            }
             try {
-              const customerResult = await req.payload.find({
-                collection: 'customers',
-                where: { user: { equals: req.user.id } },
-                limit: 1,
-                depth: 0,
-                overrideAccess: true,
-              });
-              const customer = customerResult.docs[0] as { id?: string | number } | undefined;
-              if (!customer?.id) {
-                return Response.json({ error: 'Customer account not found.' }, { status: 404 });
-              }
-
-              const order = await req.payload.findByID({
-                collection: 'orders',
-                id: orderId as number,
-                depth: 0,
-                overrideAccess: true,
-              }) as unknown as {
-                customer?: string | number | { id?: string | number };
-                status?: string;
-                total?: number;
-              };
-              const orderCustomerId = order.customer && typeof order.customer === 'object'
-                ? order.customer.id
-                : order.customer;
-              if (String(orderCustomerId) !== String(customer.id)) {
-                return Response.json({ error: 'This order does not belong to your account.' }, { status: 403 });
-              }
-              if (order.status !== 'pending') {
-                return Response.json({ error: 'Only pending orders can start a payment.' }, { status: 409 });
-              }
+              const order = await req.payload.findByID({ collection: 'orders', id: orderId as number, depth: 0 });
               const expected = Math.round(Number((order as any)?.total || 0) * 100);
               if (!Number.isFinite(expected) || expected !== normalizedAmount) {
                 return Response.json(
@@ -1382,9 +1272,6 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
                       request_three_d_secure: 'any',
                     },
                   },
-                  ...(orderId !== undefined && orderId !== null && String(orderId) !== ''
-                    ? { metadata: { order_id: String(orderId), user_id: String(req.user.id) } }
-                    : {}),
                   currency
                 }
               }
@@ -1424,77 +1311,9 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
     },
 
     {
-      path: '/coupons/maintain',
-      method: 'post',
-      handler: couponsMaintainHandler,
-    },
-
-    {
-      path: '/points/sweep',
-      method: 'post',
-      handler: pointsSweepHandler,
-    },
-
-    {
       path: '/support/order-help',
       method: 'post',
       handler: sendOrderHelp,
-    },
-
-    {
-      path: '/support/tickets',
-      method: 'get',
-      handler: listSupportTicketsHandler,
-    },
-
-    {
-      path: '/support/tickets',
-      method: 'post',
-      handler: createSupportTicketHandler,
-    },
-
-    {
-      path: '/support/tickets/thread',
-      method: 'get',
-      handler: getSupportTicketThreadHandler,
-    },
-
-    {
-      path: '/support/tickets/reply',
-      method: 'post',
-      handler: replySupportTicketHandler,
-    },
-
-    {
-      path: '/support/tickets/status',
-      method: 'patch',
-      handler: updateSupportTicketStatusHandler,
-    },
-
-    {
-      path: '/wallet/balance',
-      method: 'get',
-      handler: walletBalanceHandler,
-    },
-    {
-      path: '/wallet/history',
-      method: 'get',
-      handler: walletHistoryHandler,
-    },
-    {
-      path: '/wallet/topup',
-      method: 'post',
-      handler: walletTopupHandler,
-    },
-    {
-      path: '/wallet/pay',
-      method: 'post',
-      handler: walletPayHandler,
-    },
-    {
-      path: '/wallet/withdraw',
-      method: 'post',
-      handler: walletWithdrawHandler,
     },
   ],
 
@@ -1505,9 +1324,7 @@ const fromEmail = process.env.RESEND_FROM_EMAIL || 'support@kuyacares.com';
       collections: {
         media: {
           adapter: cloudinaryAdapter({
-            // Server-only: read at runtime, NOT NEXT_PUBLIC_* (which Next.js
-            // inlines at build time and goes stale on Cloud Run — see Dockerfile).
-            cloudName: process.env.CLOUDINARY_CLOUD_NAME!,
+            cloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME!,
             apiKey: process.env.CLOUDINARY_API_KEY!,
             apiSecret: process.env.CLOUDINARY_API_SECRET!,
             folder: 'main-uploads',

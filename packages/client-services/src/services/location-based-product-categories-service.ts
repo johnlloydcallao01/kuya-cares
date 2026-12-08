@@ -100,7 +100,7 @@ export interface LocationBasedProductCategoriesServiceOptions {
 }
 
 export class LocationBasedProductCategoriesService {
-  private static readonly API_BASE = process.env.NEXT_PUBLIC_API_URL || process.env.EXPO_PUBLIC_API_URL || 'https://cms.kuyacares.com/api';
+  private static readonly API_BASE = process.env.NEXT_PUBLIC_API_URL || process.env.EXPO_PUBLIC_API_URL || 'https://cms.tap2goph.com/api';
   
   /**
    * Fetch location-based product categories from CMS (Client-side) with caching
@@ -188,35 +188,47 @@ export class LocationBasedProductCategoriesService {
 
   /**
    * Get customer ID from current user session
-   * Delegates to the /api/customer/me BFF endpoint which reads the session
-   * cookie. Returns null silently for guests or unauthenticated users.
+   * This integrates with the authentication system to get the customer ID
    */
   static async getCurrentCustomerId(): Promise<string | null> {
     try {
+      // Check if we have a cached customer ID
       const cachedCustomerId = dataCache.get<string>('current-customer-id');
       if (cachedCustomerId) {
         return cachedCustomerId;
       }
 
-      const url = `${this.API_BASE}/customer/me`;
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
+      // Get current user from localStorage (where auth context stores it)
+      const userDataStr = typeof window !== 'undefined' ? localStorage.getItem('grandline_auth_user') : null;
+      if (!userDataStr) {
         return null;
       }
 
-      const data = await response.json();
-      const customerId = data?.customerId ?? null;
-      if (customerId != null) {
-        dataCache.set('current-customer-id', String(customerId), CACHE_TTL.PRODUCT_CATEGORIES);
+      let userData;
+      try {
+        userData = JSON.parse(userDataStr);
+      } catch (parseError) {
+        console.error('❌ Failed to parse user data from localStorage:', parseError);
+        return null;
       }
 
-      return customerId != null ? String(customerId) : null;
-    } catch {
+      const userId = userData?.id;
+      if (!userId) {
+        return null;
+      }
+
+      // Get customer ID from user ID using the same pattern as other services
+      const customerId = await LocationBasedProductCategoriesService.getCustomerIdFromUserId(userId);
+      
+      if (customerId) {
+        // Cache the customer ID for future use
+        dataCache.set('current-customer-id', customerId, CACHE_TTL.PRODUCT_CATEGORIES);
+      } else {
+      }
+      
+      return customerId;
+    } catch (error) {
+      console.error('❌ Error getting current customer ID:', error);
       return null;
     }
   }

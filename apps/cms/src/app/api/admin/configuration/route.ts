@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
         publicKeyMasked: maskKey(process.env.PAYMONGO_PUBLIC_KEY_LIVE || process.env.PAYMONGO_SANDBOX_API_KEY),
         secretKeyMasked: maskKey(process.env.PAYMONGO_SECRET_KEY_LIVE || process.env.PAYMONGO_SANDBOX_API_KEY),
         webhookSecretMasked: maskKey(process.env.PAYMONGO_WEBHOOK_SECRET || process.env.PAYMONGO_SANDBOX_WEBHOOK_SECRET),
-        webhookUrl: 'https://cms.kuyacares.com/api/paymongo/webhook',
+        webhookUrl: 'https://cms.tap2goph.com/api/paymongo/webhook',
       },
       cors: {
         hasSecret: !!process.env.PAYLOAD_SECRET,

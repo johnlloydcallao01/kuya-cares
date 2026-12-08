@@ -48,13 +48,13 @@ export default function ResetPasswordPage() {
       return;
     }
     if (!(checks.lenOk && checks.hasUpper && checks.hasNumber && checks.hasSpecial && checks.match)) {
-      setError('Password must be 8â€“40 chars, include uppercase, number, special, and match.');
+      setError('Password must be 8–40 chars, include uppercase, number, special, and match.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await fetch('https://cms.kuyacares.com/api/reset-password', {
+      const res = await fetch('https://cms.tap2goph.com/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, newPassword }),
@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
           } else if (data?.errorCode === 'TOKEN_INVALID') {
             setError('Invalid reset link. Please request a new link.');
           } else if (data?.errorCode === 'PASSWORD_POLICY_FAILED') {
-            setError('Password must be 8â€“40 chars, include uppercase, number, and special.');
+            setError('Password must be 8–40 chars, include uppercase, number, and special.');
           } else if (typeof data?.error === 'string') {
             setError(data.error);
           } else {
@@ -113,14 +113,14 @@ export default function ResetPasswordPage() {
                 <div className="mb-8">
                   <div className="w-16 h-16 bg-white/10 rounded-2xl flex items-center justify-center mb-4">
                     <Image
-                      src="/kuya-cares.png"
-                      alt="Kuya Cares Logo"
+                      src="/logo.png"
+                      alt="Tap2Go Logo"
                       width={64}
                       height={64}
                       style={{ objectFit: 'contain' }}
                     />
                   </div>
-                  <h1 className="text-3xl font-bold mb-2">Kuya Cares</h1>
+                  <h1 className="text-3xl font-bold mb-2">Tap2Go</h1>
                   <p className="text-blue-100">Food Delivery from Laguna</p>
                 </div>
                 <div className="space-y-6">
@@ -138,7 +138,7 @@ export default function ResetPasswordPage() {
                       <i className="fa fa-certificate text-sm"></i>
                     </div>
                     <div>
-                      <h3 className="font-semibold mb-1">Trusted Merchants</h3>
+                      <h3 className="font-semibold mb-1">Trusted Restaurants</h3>
                       <p className="text-blue-100 text-sm">Curated local favorites from verified partners</p>
                     </div>
                   </div>
@@ -179,8 +179,8 @@ export default function ResetPasswordPage() {
               <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
                 <div className="hidden lg:block text-center mb-8">
                   <Image
-                    src="/kuya-cares.png"
-                    alt="Kuya Cares Logo"
+                    src="/logo.png"
+                    alt="Tap2Go Logo"
                     width={64}
                     height={64}
                     className="mx-auto mb-3"
@@ -192,8 +192,8 @@ export default function ResetPasswordPage() {
 
                 <div className="lg:hidden text-center mb-6">
                   <Image
-                    src="/kuya-cares.png"
-                    alt="Kuya Cares Logo"
+                    src="/logo.png"
+                    alt="Tap2Go Logo"
                     width={64}
                     height={64}
                     className="mx-auto mb-3"
@@ -229,7 +229,7 @@ export default function ResetPasswordPage() {
                             <a
                               href="/signin"
                               onClick={(e) => { e.preventDefault(); router.push('/signin'); }}
-                              className="text-[#239459] hover:underline font-medium"
+                              className="text-[#eba336] hover:underline font-medium"
                             >
                               sign in
                             </a>
@@ -289,7 +289,7 @@ export default function ResetPasswordPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                     <div className={`flex items-center gap-2 ${checks.lenOk ? 'text-green-600' : 'text-gray-600'}`}>
                       <i className={`fa ${checks.lenOk ? 'fa-check-circle' : 'fa-circle'}`}></i>
-                      8â€“40 characters
+                      8–40 characters
                     </div>
                     <div className={`flex items-center gap-2 ${checks.hasUpper ? 'text-green-600' : 'text-gray-600'}`}>
                       <i className={`fa ${checks.hasUpper ? 'fa-check-circle' : 'fa-circle'}`}></i>
@@ -310,7 +310,7 @@ export default function ResetPasswordPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <button type="button" onClick={() => router.push('/signin')} className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700">Previous</button>
-                    <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded-lg bg-[#239459] text-white font-semibold disabled:opacity-50">
+                    <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded-lg bg-[#eba336] text-white font-semibold disabled:opacity-50">
                       {isSubmitting ? 'Updating...' : 'Reset Password'}
                     </button>
                   </div>
