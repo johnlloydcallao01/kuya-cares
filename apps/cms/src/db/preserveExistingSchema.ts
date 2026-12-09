@@ -162,7 +162,10 @@ const preservedRawTables: RawTables = {
     name: 'delivery_fulfillment_outbox',
     columns: {
       id: id(),
-      orderId: column('integer', 'order_id', { notNull: true }),
+      // Nullable: orphaned outbox rows may exist after an order is deleted
+      // (FK uses ON DELETE SET NULL). Keeping this nullable prevents dev
+      // schema-push from failing with "contains null values".
+      orderId: column('integer', 'order_id'),
       status: enumColumn(
         'status',
         'enum_delivery_fulfillment_outbox_status',

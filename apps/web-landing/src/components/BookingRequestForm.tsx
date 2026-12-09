@@ -2,8 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import {
-  ADDITIONAL_TREATMENTS,
-  MASSAGE_STYLES,
+  HOLIDAY_PROMO,
+  MASSAGE_PACKAGES,
+  TREATMENT_OPTIONS,
 } from "@/lib/site-data";
 
 type FieldName =
@@ -14,6 +15,7 @@ type FieldName =
   | "preferredDate"
   | "preferredTime"
   | "treatment"
+  | "packageId"
   | "bookingType"
   | "promoBonus"
   | "therapistCount";
@@ -54,6 +56,7 @@ export default function BookingRequestForm() {
     const preferredDate = String(formData.get("preferredDate") ?? "");
     const preferredTime = String(formData.get("preferredTime") ?? "");
     const treatment = String(formData.get("treatment") ?? "");
+    const packageId = String(formData.get("packageId") ?? "");
     const bookingType = String(formData.get("bookingType") ?? "standard");
     const promoBonus = String(formData.get("promoBonus") ?? "");
     const therapistCount = String(formData.get("therapistCount") ?? "");
@@ -81,7 +84,11 @@ export default function BookingRequestForm() {
       nextErrors.preferredTime =
         "The holiday promo is available from 2:00 PM to 6:00 PM only.";
     }
-    if (!treatment) nextErrors.treatment = "Choose a massage treatment.";
+    if (bookingType === "package" && !packageId) {
+      nextErrors.packageId = "Choose a package.";
+    } else if (bookingType !== "package" && !treatment) {
+      nextErrors.treatment = "Choose a massage treatment.";
+    }
     if (bookingType === "holiday" && !promoBonus) {
       nextErrors.promoBonus = "Choose one free holiday bonus.";
     }
@@ -120,7 +127,8 @@ export default function BookingRequestForm() {
           location,
           preferredDate,
           preferredTime,
-          treatment,
+          treatment: treatment || undefined,
+          packageId: packageId || undefined,
           bookingType,
           promoBonus,
           therapistCount: Number(therapistCount),
@@ -316,30 +324,67 @@ export default function BookingRequestForm() {
         </div>
 
         <div className="booking-form__field">
-          <label className="booking-form__label" htmlFor="booking-treatment">
-            Massage treatment <span aria-hidden="true">*</span>
-          </label>
-          <select
-            className="booking-form__select"
-            id="booking-treatment"
-            name="treatment"
-            defaultValue=""
-            required
-            {...getFieldProps("treatment")}
-          >
-            <option value="" disabled>
-              Select a treatment
-            </option>
-            {[...MASSAGE_STYLES, ...ADDITIONAL_TREATMENTS].map((treatmentOption) => (
-              <option key={treatmentOption} value={treatmentOption}>
-                {treatmentOption}
-              </option>
-            ))}
-          </select>
-          {errors.treatment && (
-            <p className="booking-form__error" id="treatment-error">
-              {errors.treatment}
-            </p>
+          {selectedBookingType === "package" ? (
+            <>
+              <label className="booking-form__label" htmlFor="booking-package">
+                Massage package <span aria-hidden="true">*</span>
+              </label>
+              <select
+                className="booking-form__select"
+                id="booking-package"
+                name="packageId"
+                defaultValue=""
+                required
+                {...getFieldProps("packageId")}
+              >
+                <option value="" disabled>
+                  Select a package
+                </option>
+                {MASSAGE_PACKAGES.map((massagePackage) => (
+                  <option key={massagePackage.id} value={massagePackage.id}>
+                    {massagePackage.name} · {massagePackage.duration} · ₱
+                    {massagePackage.price.toLocaleString("en-PH")}
+                  </option>
+                ))}
+              </select>
+              {errors.packageId && (
+                <p className="booking-form__error" id="packageId-error">
+                  {errors.packageId}
+                </p>
+              )}
+              <p className="booking-form__help">
+                Package 1 is listed as 1 hour, while the flyer also states a
+                2-hour minimum per therapist. Confirm its availability with us.
+              </p>
+            </>
+          ) : (
+            <>
+              <label className="booking-form__label" htmlFor="booking-treatment">
+                Massage treatment <span aria-hidden="true">*</span>
+              </label>
+              <select
+                className="booking-form__select"
+                id="booking-treatment"
+                name="treatment"
+                defaultValue=""
+                required
+                {...getFieldProps("treatment")}
+              >
+                <option value="" disabled>
+                  Select a treatment
+                </option>
+                {TREATMENT_OPTIONS.map((treatmentOption) => (
+                  <option key={treatmentOption} value={treatmentOption}>
+                    {treatmentOption}
+                  </option>
+                ))}
+              </select>
+              {errors.treatment && (
+                <p className="booking-form__error" id="treatment-error">
+                  {errors.treatment}
+                </p>
+              )}
+            </>
           )}
         </div>
 
@@ -377,18 +422,26 @@ export default function BookingRequestForm() {
             defaultValue="standard"
             onChange={(event) => {
               setSelectedBookingType(event.target.value);
-              if (event.target.value !== "holiday") {
-                setErrors((current) => ({ ...current, promoBonus: undefined }));
-              }
+              setErrors((current) => ({
+                ...current,
+                promoBonus: undefined,
+                packageId: undefined,
+                treatment: undefined,
+              }));
             }}
           >
             <option value="standard">Standard appointment</option>
-            <option value="holiday">Holiday promo · 2 hours for ₱799</option>
+            <option value="package">Massage package</option>
+            <option value="holiday">
+              Holiday promo · {HOLIDAY_PROMO.duration} for {HOLIDAY_PROMO.price}
+            </option>
           </select>
-          <p className="booking-form__help">
-            Holiday promo is available 2:00 PM–6:00 PM only, subject to
-            confirmation.
-          </p>
+          {selectedBookingType === "holiday" && (
+            <p className="booking-form__help">
+              Holiday promo is available {HOLIDAY_PROMO.hours} only, subject to
+              confirmation.
+            </p>
+          )}
         </div>
 
         <fieldset
@@ -399,7 +452,7 @@ export default function BookingRequestForm() {
           <legend className="booking-form__legend">
             Free holiday bonus <span>(choose one if booking the promo)</span>
           </legend>
-          {["Ventosa / Cupping Massage", "Ear Candling"].map((bonus) => (
+          {HOLIDAY_PROMO.bonuses.map((bonus) => (
             <label className="booking-form__choice" key={bonus}>
               <input
                 className="booking-form__radio"

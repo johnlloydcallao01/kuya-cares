@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
-import { HOLIDAY_PROMO } from "@/lib/site-data";
+import {
+  HOLIDAY_PROMO,
+  HOURLY_SERVICE_RATE,
+  HOURLY_SERVICES,
+  MASSAGE_PACKAGES,
+} from "@/lib/site-data";
 
 export const metadata: Metadata = {
-  title: "Pricing & Holiday Promo",
+  title: "Massage Rates & Packages",
   description:
-    "See Spa Central Massage rates, the ₱799 holiday promotion and booking conditions.",
+    "See Spa Central Massage hourly service rates, massage packages and booking conditions.",
 };
 
 export default function PricingPage() {
@@ -16,57 +21,78 @@ export default function PricingPage() {
       intro="Know the listed service rates and booking conditions before you arrange an appointment. We confirm availability and details with you first."
     >
       <section className="section">
-        <div className="container pricing-layout">
-          <div className="pricing-main">
-            <SectionHeading
-              eyebrow="SERVICE RATES"
-              title="Simple to understand."
-              description="Rates below are as provided by Spa Central Massage. Contact us to confirm your requested treatment and appointment details."
-            />
-            <div className="price-table-wrap">
-              <table className="price-table">
-                <thead>
-                  <tr><th scope="col">Service</th><th scope="col">Rate</th></tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">Standard Massage</th>
-                    <td><strong>₱450</strong> / hour</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Ventosa Massage <span>120 minutes</span></th>
-                    <td><strong>₱900</strong></td>
-                  </tr>
-                  <tr className="price-table-highlight">
-                    <th scope="row">
-                      Holiday Promo
-                      <span>2 hours · available {HOLIDAY_PROMO.hours} only</span>
-                    </th>
-                    <td><strong>{HOLIDAY_PROMO.price}</strong></td>
-                  </tr>
-                </tbody>
-              </table>
+        <div className="container">
+          <div className="pricing-layout">
+            <div className="pricing-main">
+              <SectionHeading
+                eyebrow="SERVICES OFFER"
+                title="One clear hourly rate."
+                description={`The flyer lists these services at ₱${HOURLY_SERVICE_RATE} per hour. Contact us to confirm your treatment and appointment details.`}
+              />
+              <div className="price-table-wrap">
+                <table className="price-table">
+                  <thead>
+                    <tr><th scope="col">Service</th><th scope="col">Rate</th></tr>
+                  </thead>
+                  <tbody>
+                    {HOURLY_SERVICES.map((service) => (
+                      <tr key={service}>
+                        <th scope="row">{service}</th>
+                        <td><strong>₱{HOURLY_SERVICE_RATE}</strong> / hour</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <p className="table-caption">
-              The listed holiday promotion includes a free choice of Ventosa /
-              Cupping Massage or Ear Candling. Confirm eligibility and
-              availability when booking.
-            </p>
+            <aside className="pricing-aside">
+              <span className="aside-icon" aria-hidden="true">✦</span>
+              <p className="eyebrow">BOOKING CONDITIONS</p>
+              <h2>Nothing hidden in the fine print.</h2>
+              <ul className="check-list">
+                <li><span aria-hidden="true">✓</span>Minimum booking of 2 hours per therapist.</li>
+                <li><span aria-hidden="true">✓</span>No extra transportation fee within a 5 km radius.</li>
+                <li><span aria-hidden="true">✓</span>No hidden charges.</li>
+                <li><span aria-hidden="true">✓</span>Travel fees, if any, outside the 5 km radius should be confirmed before booking.</li>
+              </ul>
+              <BookingLink className="button button-light">
+                Ask about availability
+              </BookingLink>
+            </aside>
           </div>
-          <aside className="pricing-aside">
-            <span className="aside-icon" aria-hidden="true">✦</span>
-            <p className="eyebrow">BOOKING CONDITIONS</p>
-            <h2>Nothing hidden in the fine print.</h2>
-            <ul className="check-list">
-              <li><span aria-hidden="true">✓</span>Minimum booking of 2 hours per therapist.</li>
-              <li><span aria-hidden="true">✓</span>No extra transportation fee within a 5 km radius.</li>
-              <li><span aria-hidden="true">✓</span>No hidden charges.</li>
-              <li><span aria-hidden="true">✓</span>Travel fees, if any, outside the 5 km radius should be confirmed before booking.</li>
-            </ul>
-            <BookingLink className="button button-light">
-              Ask about availability
-            </BookingLink>
-          </aside>
+        </div>
+      </section>
+
+      <section className="section section-muted">
+        <div className="container">
+          <SectionHeading
+            eyebrow="MASSAGE PACKAGES"
+            title="A little more, together."
+            description="Choose a package and include it in your booking request. We will confirm availability and details before your appointment."
+          />
+          <div className="package-grid">
+            {MASSAGE_PACKAGES.map((massagePackage) => (
+              <article className="package-card" key={massagePackage.id}>
+                <p className="package-card__eyebrow">{massagePackage.name}</p>
+                <h3>{massagePackage.description}</h3>
+                <p className="package-card__duration">{massagePackage.duration} massage</p>
+                <p className="package-card__includes">
+                  Includes: {massagePackage.includes.join(" + ")}
+                </p>
+                <p className="package-card__price">
+                  ₱{massagePackage.price.toLocaleString("en-PH")}
+                </p>
+                <BookingLink className="button button-dark">
+                  Request this package
+                </BookingLink>
+              </article>
+            ))}
+          </div>
+          <p className="pricing-caption">
+            Package 1 is shown as 1 hour because that is what the flyer says.
+            The flyer also states a 2-hour minimum per therapist; confirm
+            Package 1 availability before booking.
+          </p>
         </div>
       </section>
 

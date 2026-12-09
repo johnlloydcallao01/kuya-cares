@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ADDITIONAL_TREATMENTS,
   HOLIDAY_PROMO,
+  MASSAGE_PACKAGES,
   MASSAGE_STYLES,
   SERVICE_AREAS,
   SERVICE_STEPS,
@@ -130,6 +131,39 @@ export default function Home() {
           </div>
         </section>
 
+        <section aria-label="Massage packages" className="section package-preview">
+          <div className="container">
+            <SectionHeading
+              eyebrow="MASSAGE PACKAGES"
+              title="Choose a little extra care."
+              description="Massage packages with clear inclusions and upfront prices."
+            />
+            <div className="package-grid">
+              {MASSAGE_PACKAGES.map((massagePackage) => (
+                <article className="package-card" key={massagePackage.id}>
+                  <p className="package-card__eyebrow">{massagePackage.name}</p>
+                  <h3>{massagePackage.description}</h3>
+                  <p className="package-card__duration">{massagePackage.duration} massage</p>
+                  <p className="package-card__includes">
+                    Includes: {massagePackage.includes.join(" + ")}
+                  </p>
+                  <p className="package-card__price">
+                    ₱{massagePackage.price.toLocaleString("en-PH")}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <p className="package-preview-note">
+              The flyer lists Package 1 as 1 hour and also states a 2-hour
+              minimum per therapist. Confirm Package 1 availability before
+              booking.
+            </p>
+            <Link className="text-link" href="/pricing">
+              View all rates and package details <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </section>
+
         <section className="section services-preview" id="services">
           <div className="container">
             <SectionHeading
@@ -157,7 +191,8 @@ export default function Home() {
             </div>
             <div className="services-preview-bottom">
               <p>
-                Plus {ADDITIONAL_TREATMENTS.join(", ")} and more.
+                Plus Ear Candling, Ventosa Massage,{" "}
+                {ADDITIONAL_TREATMENTS.join(", ")} and more.
               </p>
               <Link className="text-link" href="/services">
                 See all treatments <span aria-hidden="true">→</span>

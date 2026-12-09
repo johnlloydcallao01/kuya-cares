@@ -67,6 +67,69 @@ describe('Spa Central booking request endpoint', () => {
     expect(email.text).toContain('Sample Customer')
   })
 
+  it('accepts newly listed treatments and includes them in the booking email', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await spaBookingRequestHandler(
+      makeRequest({ ...booking, treatment: 'Foot Reflexology' }),
+    )
+    const email = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+
+    expect(response.status).toBe(200)
+    expect(email.text).toContain('Treatment: Foot Reflexology')
+  })
+
+  it('accepts the flyer name for prenatal massage', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await spaBookingRequestHandler(
+      makeRequest({ ...booking, treatment: 'Prenatal/Pregnant Massage' }),
+    )
+    const email = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+
+    expect(response.status).toBe(200)
+    expect(email.text).toContain('Treatment: Prenatal/Pregnant Massage')
+  })
+
+  it('sends a selected massage package and its current price to the business inbox', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await spaBookingRequestHandler(
+      makeRequest({
+        ...booking,
+        treatment: undefined,
+        bookingType: 'package',
+        packageId: 'package-2',
+      }),
+    )
+    const email = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+
+    expect(response.status).toBe(200)
+    expect(email.text).toContain('Selected package: Package 2')
+    expect(email.text).toContain('Package includes: Massage + Ventosa')
+    expect(email.text).toContain('Package price: PHP 950')
+  })
+
+  it('rejects package requests without a valid package selection', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await spaBookingRequestHandler(
+      makeRequest({
+        ...booking,
+        treatment: undefined,
+        bookingType: 'package',
+        packageId: '',
+      }),
+    )
+
+    expect(response.status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('rejects invalid holiday requests without sending email', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -82,6 +145,25 @@ describe('Spa Central booking request endpoint', () => {
 
     expect(response.status).toBe(400)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts the current holiday bonus label and includes the offer in the email', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const response = await spaBookingRequestHandler(
+      makeRequest({
+        ...booking,
+        bookingType: 'holiday',
+        preferredTime: '18:00',
+        promoBonus: 'Ventosa Massage',
+      }),
+    )
+    const email = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+
+    expect(response.status).toBe(200)
+    expect(email.text).toContain('Holiday promo - 2 hours for PHP 799')
+    expect(email.text).toContain('Free bonus: Ventosa Massage')
   })
 
   it('rejects origins not configured for the Spa website', async () => {

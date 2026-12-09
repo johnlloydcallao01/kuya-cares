@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { InteriorPage } from "@/components/SiteChrome";
+import {
+  HOLIDAY_PROMO,
+  HOURLY_SERVICE_RATE,
+  MASSAGE_PACKAGES,
+} from "@/lib/site-data";
 
 export const metadata: Metadata = {
   title: "Website & Booking Terms",
@@ -24,21 +30,25 @@ export default function TermsPage() {
             location, therapist count and rate must be confirmed directly with
             Spa Central Massage before an appointment is considered booked.
           </p>
-          <h2>Rates and travel</h2>
+          <h2>Rates, packages and travel</h2>
           <p>
-            Website rates reflect the information provided by the business and
-            may require confirmation for your requested treatment and
-            appointment. A 2-hour minimum booking applies per therapist. There
-            is no extra transportation fee within a 5 km radius. Ask the
-            business to confirm any applicable travel fee outside this radius
-            before confirming your booking.
+            Listed services are ₱{HOURLY_SERVICE_RATE} per hour. Package prices
+            and inclusions are shown on the <Link href="/pricing">pricing page</Link>:{" "}
+            {MASSAGE_PACKAGES.map((massagePackage) =>
+              `${massagePackage.name} ₱${massagePackage.price.toLocaleString("en-PH")}`,
+            ).join(", ")}.
+            A 2-hour minimum booking applies per therapist. The flyer lists
+            Package 1 as 1 hour; contact the business to confirm whether it is
+            available as shown. There is no extra transportation fee within a
+            5 km radius. Ask the business to confirm any applicable travel fee
+            outside this radius before confirming your booking.
           </p>
           <h2>Holiday promotion</h2>
           <p>
-            The holiday promotion is 2 hours of massage for ₱799 and is
-            available 2:00 PM–6:00 PM only. It includes a free choice of
-            Ventosa / Cupping Massage or Ear Candling. Confirm availability
-            and eligibility directly with the business.
+            The holiday promotion is {HOLIDAY_PROMO.duration} of massage for{" "}
+            {HOLIDAY_PROMO.price} and is available {HOLIDAY_PROMO.hours} only.
+            It includes a free choice of {HOLIDAY_PROMO.bonuses.join(" or ")}.
+            Confirm availability and eligibility directly with the business.
           </p>
           <h2>Service and coverage information</h2>
           <p>

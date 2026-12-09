@@ -18,7 +18,7 @@ The app runs on [http://localhost:3003](http://localhost:3003).
 
 - `/` — Home and holiday promotion
 - `/services` — Massage styles and additional treatments
-- `/pricing` — Rates, promotion and booking conditions
+- `/pricing` — Hourly service rates, massage packages, promotion and booking conditions
 - `/about` — Business overview
 - `/service-areas` — Metro Manila coverage
 - `/contact` — Phone details and booking request form
@@ -27,11 +27,12 @@ The app runs on [http://localhost:3003](http://localhost:3003).
 
 ## Booking requests
 
-The contact page submits booking requests to the CMS endpoint at
-`{NEXT_PUBLIC_API_URL}/spa-central/booking-request`. The CMS validates the
-request and sends a Resend email to the Spa Central Massage inbox; booking
-details and Resend credentials are not handled by this app's server. A request
-is not an appointment until Spa Central Massage confirms it directly.
+The contact page submits service, massage-package or holiday-promotion requests
+to the CMS endpoint at `{NEXT_PUBLIC_API_URL}/spa-central/booking-request`.
+The CMS validates the request and sends a Resend email to the Spa Central
+Massage inbox; booking details and Resend credentials are not handled by this
+app's server. A request is not an appointment until Spa Central Massage
+confirms it directly.
 
 For local development, set `NEXT_PUBLIC_API_URL=http://localhost:3001/api` in
 `.env.local` and run the CMS locally. In production, set it to

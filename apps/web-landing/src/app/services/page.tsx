@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
-import { ADDITIONAL_TREATMENTS, MASSAGE_STYLES } from "@/lib/site-data";
+import {
+  ADDITIONAL_TREATMENTS,
+  HOURLY_SERVICE_RATE,
+  HOURLY_SERVICES,
+} from "@/lib/site-data";
 
 export const metadata: Metadata = {
   title: "Massage Services",
@@ -20,35 +23,40 @@ export default function ServicesPage() {
     <InteriorPage
       eyebrow="MASSAGE & WELLNESS"
       title="Your time, your kind of care."
-      intro="Explore massage styles and thoughtful add-ons for home, condominium and hotel appointments across Metro Manila."
+      intro="Choose from the listed massage services and treatments for home, condominium and hotel appointments across Metro Manila."
     >
       <section className="section">
         <div className="container">
           <SectionHeading
-            eyebrow="MASSAGE STYLES"
-            title="A choice for every preference."
-            description="Tell us what you have in mind when you contact us. We’ll confirm the treatment and availability for your requested appointment."
+            eyebrow="SERVICES OFFER"
+            title="Listed services, clear hourly rates."
+            description={`Each service below is listed at ₱${HOURLY_SERVICE_RATE} per hour. A 2-hour minimum per therapist applies; contact us to confirm the details for your appointment.`}
           />
           <div className="treatment-grid">
-            {MASSAGE_STYLES.map((service, index) => (
+            {HOURLY_SERVICES.map((service, index) => (
               <article className="treatment-card" key={service}>
                 <span className="treatment-index">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span className="treatment-symbol" aria-hidden="true">
-                  {["◌", "〰", "✳", "⌁", "⌖", "♡", "○", "∞", "✧"][index]}
+                  {["◌", "〰", "✳", "⌁", "⌖", "♡", "○", "∞", "✧"][index % 9]}
                 </span>
                 <h2>{service}</h2>
                 {service === "Combination Massage" ? (
-                  <p>Combines Thai, Swedish and Shiatsu massage styles.</p>
-                ) : service === "Twin / Couples Massage" ? (
-                  <p>For customers arranging a shared appointment.</p>
+                  <p>Thai, Swedish and Deep Tissue combination.</p>
+                ) : service === "Twin Massage (Four Hands Massage)" ? (
+                  <p>Massage performed by two therapists.</p>
+                ) : service === "Sports/Deep Tissue Massage" ? (
+                  <p>Sports and Deep Tissue massage.</p>
                 ) : (
                   <p>
                     Available by appointment. Ask us to confirm the details for
                     your preferred date and location.
                   </p>
                 )}
+                <p className="service-rate">
+                  <strong>₱{HOURLY_SERVICE_RATE}</strong> / hour
+                </p>
               </article>
             ))}
           </div>
@@ -59,15 +67,15 @@ export default function ServicesPage() {
         <div className="container">
           <SectionHeading
             eyebrow="ADDITIONAL TREATMENTS"
-            title="Add a little something extra."
-            description="Ask about these wellness treatments when arranging your appointment."
+            title="A package extra."
+            description="Body Scrub is included in Package 3. Ask us to confirm availability and the rate if you want it separately."
           />
           <div className="addon-grid">
             {ADDITIONAL_TREATMENTS.map((treatment) => (
               <article className="addon-card" key={treatment}>
                 <span aria-hidden="true">✦</span>
                 <h2>{treatment}</h2>
-                <p>Ask us about availability and the details before booking.</p>
+                <p>Included in Package 3. Confirm standalone availability and pricing before booking.</p>
               </article>
             ))}
           </div>

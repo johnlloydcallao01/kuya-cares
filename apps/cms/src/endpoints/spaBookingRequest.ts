@@ -3,20 +3,64 @@ import { z } from 'zod'
 
 const treatments = [
   'Full Body Massage',
-  'Swedish Massage',
+  'Foot Reflexology',
+  'Kids Massage',
   'Shiatsu Massage',
+  'Swedish Massage',
   'Thai Massage',
+  'Sports/Deep Tissue Massage',
+  'Prenatal/Pregnant Massage',
+  'Combination Massage',
+  'Twin Massage (Four Hands Massage)',
+  'Ear Candling',
+  'Ventosa Massage',
+  'Body Scrub',
+  // Keep the previous labels accepted for older clients still in circulation.
   'Sports Massage',
   'Prenatal Massage',
-  'Kids Massage',
   'Twin / Couples Massage',
-  'Combination Massage',
-  'Body Scrub',
+  'Ventosa / Cupping Massage',
+] as const
+
+const bonuses = [
+  'Ventosa Massage',
   'Ventosa / Cupping Massage',
   'Ear Candling',
 ] as const
-
-const bonuses = ['Ventosa / Cupping Massage', 'Ear Candling'] as const
+const holidayPromo = {
+  duration: '2 hours',
+  price: 799,
+  startTime: '14:00',
+  endTime: '18:00',
+  displayHours: '2:00 PM to 6:00 PM',
+} as const
+const packageIds = ['package-1', 'package-2', 'package-3', 'package-4'] as const
+const packages = {
+  'package-1': {
+    name: 'Package 1',
+    duration: '1 hour',
+    includes: 'Massage + Ear Candling',
+    price: 750,
+  },
+  'package-2': {
+    name: 'Package 2',
+    duration: '2 hours',
+    includes: 'Massage + Ventosa',
+    price: 950,
+  },
+  'package-3': {
+    name: 'Package 3',
+    duration: '2 hours',
+    includes: 'Massage + Body Scrub',
+    price: 1250,
+  },
+  'package-4': {
+    name: 'Package 4',
+    duration: '2 hours',
+    includes: 'Massage + Ear Candling + Ventosa',
+    price: 1049,
+  },
+} as const
 
 const bookingSchema = z
   .object({
@@ -26,14 +70,49 @@ const bookingSchema = z
     location: z.string().trim().min(1).max(300),
     preferredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isTodayOrFutureInManila),
     preferredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    treatment: z.enum(treatments),
-    bookingType: z.enum(['standard', 'holiday']),
+    treatment: z.enum(treatments).optional(),
+    packageId: z.enum(packageIds).optional(),
+    bookingType: z.enum(['standard', 'holiday', 'package']),
     promoBonus: z.union([z.enum(bonuses), z.literal('')]).optional(),
     therapistCount: z.number().int().min(1).max(100),
     notes: z.string().trim().max(500).optional().default(''),
     companyWebsite: z.string().max(300).optional(),
   })
   .superRefine((booking, context) => {
+    if (booking.bookingType === 'package') {
+      if (!booking.packageId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['packageId'],
+          message: 'Choose a massage package.',
+        })
+      }
+      if (booking.treatment) {
+        context.addIssue({
+          code: 'custom',
+          path: ['treatment'],
+          message: 'Choose either a package or an individual treatment.',
+        })
+      }
+      return
+    }
+
+    if (!booking.treatment) {
+      context.addIssue({
+        code: 'custom',
+        path: ['treatment'],
+        message: 'Choose a massage treatment.',
+      })
+    }
+
+    if (booking.packageId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['packageId'],
+        message: 'Choose either a package or an individual treatment.',
+      })
+    }
+
     if (booking.bookingType !== 'holiday') return
 
     if (!booking.promoBonus) {
@@ -44,11 +123,14 @@ const bookingSchema = z
       })
     }
 
-    if (booking.preferredTime < '14:00' || booking.preferredTime > '18:00') {
+    if (
+      booking.preferredTime < holidayPromo.startTime ||
+      booking.preferredTime > holidayPromo.endTime
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['preferredTime'],
-        message: 'The holiday promotion is available from 2:00 PM to 6:00 PM.',
+        message: `The holiday promotion is available from ${holidayPromo.displayHours}.`,
       })
     }
   })
@@ -173,6 +255,10 @@ export const spaBookingRequestHandler: PayloadHandler = async (req) => {
   }
 
   const booking = result.data
+  const selectedPackage =
+    booking.bookingType === 'package' && booking.packageId
+      ? packages[booking.packageId]
+      : null
   const emailText = [
     'New website massage booking request',
     '',
@@ -182,8 +268,18 @@ export const spaBookingRequestHandler: PayloadHandler = async (req) => {
     `Street address, hotel, or condo: ${booking.location}`,
     `Preferred date: ${booking.preferredDate}`,
     `Preferred time (Philippine time): ${booking.preferredTime}`,
-    `Appointment type: ${booking.bookingType === 'holiday' ? 'Holiday promo - 2 hours for PHP 799' : 'Standard appointment'}`,
-    `Treatment: ${booking.treatment}`,
+    `Appointment type: ${booking.bookingType === 'holiday' ? `Holiday promo - ${holidayPromo.duration} for PHP ${holidayPromo.price}` : booking.bookingType === 'package' ? 'Massage package request' : 'Standard appointment'}`,
+    ...(selectedPackage
+      ? [
+          `Selected package: ${selectedPackage.name}`,
+          `Package duration: ${selectedPackage.duration}`,
+          `Package includes: ${selectedPackage.includes}`,
+          `Package price: PHP ${selectedPackage.price}`,
+          ...(booking.packageId === 'package-1'
+            ? ['Availability note: confirm the 1-hour package against the stated 2-hour minimum per therapist.']
+            : []),
+        ]
+      : [`Treatment: ${booking.treatment ?? ''}`]),
     `Number of therapists: ${booking.therapistCount}`,
     ...(booking.bookingType === 'holiday' ? [`Free bonus: ${booking.promoBonus}`] : []),
     `Notes: ${booking.notes || 'None'}`,

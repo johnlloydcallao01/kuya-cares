@@ -2,10 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ALTERNATE_NAME,
+  HOLIDAY_PROMO,
   PHONE_CONTACTS,
   SERVICE_AREAS,
   SITE_NAME,
 } from "@/lib/site-data";
+import HeaderContactMenu from "@/components/HeaderContactMenu";
+import MobileNavMenu from "@/components/MobileNavMenu";
 
 const navigation = [
   { href: "/", label: "Home" },
@@ -51,7 +54,7 @@ export function SiteHeader() {
           <span aria-hidden="true" className="announcement-sparkle">
             ✦
           </span>
-          Holiday special: 2 hours for ₱799
+          Holiday special: {HOLIDAY_PROMO.duration} for {HOLIDAY_PROMO.price}
           <span className="announcement-separator">·</span>
           <Link href="/pricing">See promo details</Link>
         </p>
@@ -61,22 +64,18 @@ export function SiteHeader() {
           <Brand priority />
           <nav aria-label="Main navigation" className="desktop-nav">
             <NavigationLinks />
+            <HeaderContactMenu />
           </nav>
           <Link className="button button-dark header-book" href="/contact#booking">
             Book a massage <span aria-hidden="true">↗</span>
           </Link>
-          <details className="mobile-nav">
-            <summary aria-label="Toggle navigation">
-              <span />
-              <span />
-            </summary>
-            <nav aria-label="Mobile navigation" className="mobile-nav-panel">
-              <NavigationLinks />
-              <Link className="button button-dark" href="/contact#booking">
-                Book a massage <span aria-hidden="true">↗</span>
-              </Link>
-            </nav>
-          </details>
+          <MobileNavMenu>
+            <NavigationLinks />
+            <HeaderContactMenu mobile />
+            <Link className="button button-dark" href="/contact#booking">
+              Book a massage <span aria-hidden="true">↗</span>
+            </Link>
+          </MobileNavMenu>
         </div>
       </header>
     </>

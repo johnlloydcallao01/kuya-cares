@@ -3557,7 +3557,7 @@ export const delivery_fulfillment_outbox = pgTable(
   'delivery_fulfillment_outbox',
   {
     id: serial('id').primaryKey(),
-    orderId: integer('order_id').notNull(),
+    orderId: integer('order_id'),
     status: enum_delivery_fulfillment_outbox_status('status').notNull().default('pending'),
     attemptCount: numeric('attempt_count').notNull().default('0'),
     nextAttemptAt: timestamp('next_attempt_at', {

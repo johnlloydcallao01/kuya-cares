@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
-import { PHONE_CONTACTS } from "@/lib/site-data";
+import {
+  HOLIDAY_PROMO,
+  HOURLY_SERVICE_RATE,
+  MASSAGE_PACKAGES,
+  PHONE_CONTACTS,
+} from "@/lib/site-data";
 
 export const metadata: Metadata = {
   title: "Frequently Asked Questions",
@@ -18,12 +23,12 @@ const questions = [
   {
     question: "How do I arrange an appointment?",
     answer:
-      "Choose a treatment, then call or text one of our contact numbers with your location, preferred schedule and number of therapists. We will confirm the booking details with you.",
+      "Choose a listed service or package, then send a booking request or call/text with your location, preferred schedule and number of therapists. We will confirm availability and details with you.",
   },
   {
     question: "What is the minimum booking?",
     answer:
-      "The minimum booking is 2 hours per therapist. Please contact us to confirm the total rate for your selected service.",
+      "The minimum booking is 2 hours per therapist. The flyer lists Package 1 as 1 hour, so contact us to confirm whether it is available as shown.",
   },
   {
     question: "Are there transportation fees?",
@@ -33,12 +38,16 @@ const questions = [
   {
     question: "What are your rates?",
     answer:
-      "Standard massage is ₱450 per hour. Ventosa Massage (120 minutes) is ₱900. The holiday promotion is 2 hours for ₱799 and is available 2:00 PM–6:00 PM only. See our pricing page and contact us to confirm availability.",
+      `The listed massage services, Ear Candling and Ventosa Massage are ₱${HOURLY_SERVICE_RATE} per hour. See our pricing page for package rates. The holiday promotion is ${HOLIDAY_PROMO.duration} for ${HOLIDAY_PROMO.price}, available ${HOLIDAY_PROMO.hours} only. Contact us to confirm availability.`,
+  },
+  {
+    question: "What massage packages are available?",
+    answer: `${MASSAGE_PACKAGES.map((massagePackage) => `${massagePackage.name}: ${massagePackage.duration} massage with ${massagePackage.includes.join(" and ")} for ₱${massagePackage.price.toLocaleString("en-PH")}`).join(". ")}. The flyer lists Package 1 as 1 hour while also stating a 2-hour minimum per therapist; confirm its availability before booking.`,
   },
   {
     question: "What is included in the holiday promotion?",
     answer:
-      "The 2-hour, ₱799 holiday promotion includes a free choice of Ventosa / Cupping Massage or Ear Candling. It is available 2:00 PM–6:00 PM only; confirm eligibility and availability when arranging your appointment.",
+      `The ${HOLIDAY_PROMO.duration}, ${HOLIDAY_PROMO.price} holiday promotion includes a free choice of ${HOLIDAY_PROMO.bonuses.join(" or ")}. It is available ${HOLIDAY_PROMO.hours} only; confirm eligibility and availability when arranging your appointment.`,
   },
   {
     question: "Are therapists accredited?",
