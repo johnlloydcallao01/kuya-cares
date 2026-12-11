@@ -1,20 +1,21 @@
-import type { Metadata } from "next";
 import BookingRequestForm from "@/components/BookingRequestForm";
 import { InteriorPage } from "@/components/SiteChrome";
 import { PHONE_CONTACTS } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Contact & Book",
+export const metadata = createPageMetadata({
+  title: "Book a Home Service Massage in Metro Manila | Spa Central Massage",
   description:
-    "Contact Spa Central Massage to arrange a professional home, condo or hotel massage appointment in Metro Manila.",
-};
+    "Request a home, condo or hotel massage appointment in Metro Manila. Call or text Spa Central Massage with your location and preferred schedule; we will confirm availability.",
+  path: "/contact",
+});
 
 export default function ContactPage() {
   return (
     <InteriorPage
       eyebrow="LET’S ARRANGE A TIME"
-      title="Your next exhale starts here."
-      intro="Call us directly or send a booking request to our team by email. We’ll confirm availability and details with you."
+      title="Book a home service massage in Metro Manila."
+      intro="Call or text us directly, or send a booking request for a home, condo or hotel massage appointment. We’ll confirm availability and details with you."
     >
       <section className="section contact-section">
         <div className="container contact-layout">

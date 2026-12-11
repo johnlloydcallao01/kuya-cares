@@ -497,15 +497,25 @@ textarea:focus-visible {
 .hero-photo {
   position: absolute;
   inset: 0 23px 20px 0;
+  z-index: 0;
   overflow: hidden;
   border-radius: 8px;
   background-color: #b4a58c;
-  background-image:
-    linear-gradient(180deg, rgb(29 44 36 / 2%) 34%, rgb(25 47 39 / 38%) 100%),
-    url("/massage-treatment.jpg");
-  background-position: center;
-  background-size: cover;
   box-shadow: 0 12px 30px rgb(27 43 35 / 12%);
+}
+
+.hero-photo::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(29 44 36 / 2%) 34%, rgb(25 47 39 / 38%) 100%);
+  content: "";
+  pointer-events: none;
+}
+
+.hero-photo-image {
+  object-fit: cover;
+  object-position: center;
 }
 
 .hero-visual::after {
@@ -521,6 +531,7 @@ textarea:focus-visible {
 
 .hero-image-caption {
   position: absolute;
+  z-index: 2;
   right: 0;
   bottom: 42px;
   display: flex;
@@ -561,6 +572,7 @@ textarea:focus-visible {
 
 .hero-vertical-note {
   position: absolute;
+  z-index: 2;
   top: 10px;
   right: -14px;
   color: var(--forest);

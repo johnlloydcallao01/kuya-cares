@@ -1,16 +1,17 @@
-import type { Metadata } from "next";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
 import {
   ADDITIONAL_TREATMENTS,
   HOURLY_SERVICE_RATE,
   HOURLY_SERVICES,
 } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Massage Services",
+export const metadata = createPageMetadata({
+  title: "Massage Services in Manila | Spa Central Massage",
   description:
-    "Explore massage styles and wellness add-ons available for home, condo and hotel appointments with Spa Central Massage.",
-};
+    "Explore massage styles and listed treatments available for Spa Central Massage home, condo and hotel appointments across Metro Manila. Services are ₱450 per hour; confirm availability when booking.",
+  path: "/services",
+});
 
 const serviceNotes = [
   "Share any treatment preferences when you arrange your appointment.",
@@ -22,7 +23,7 @@ export default function ServicesPage() {
   return (
     <InteriorPage
       eyebrow="MASSAGE & WELLNESS"
-      title="Your time, your kind of care."
+      title="Massage services in Manila, at your place."
       intro="Choose from the listed massage services and treatments for home, condominium and hotel appointments across Metro Manila."
     >
       <section className="section">

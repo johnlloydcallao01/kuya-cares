@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { InteriorPage } from "@/components/SiteChrome";
 import {
@@ -6,12 +5,14 @@ import {
   HOURLY_SERVICE_RATE,
   MASSAGE_PACKAGES,
 } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Website & Booking Terms",
+export const metadata = createPageMetadata({
+  title: "Website and Booking Terms | Spa Central Massage",
   description:
-    "Review website and appointment request information for Spa Central Massage.",
-};
+    "Review Spa Central Massage website information, appointment confirmation requirements, listed rates, packages, service coverage and travel-fee conditions.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

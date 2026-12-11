@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
 import {
@@ -7,12 +6,14 @@ import {
   MASSAGE_PACKAGES,
   PHONE_CONTACTS,
 } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Frequently Asked Questions",
+export const metadata = createPageMetadata({
+  title: "Home Massage Booking FAQs | Spa Central Massage",
   description:
-    "Find answers about booking, service coverage, massage rates and appointments with Spa Central Massage.",
-};
+    "Find answers about booking home, condo and hotel massage in Metro Manila, service areas, rates, travel fees and appointment confirmation.",
+  path: "/faq",
+});
 
 const questions = [
   {
@@ -65,8 +66,8 @@ export default function FAQPage() {
   return (
     <InteriorPage
       eyebrow="A FEW HELPFUL DETAILS"
-      title="Good to know before you book."
-      intro="A few quick answers to help you plan your home, condo or hotel massage appointment."
+      title="Home massage booking FAQs."
+      intro="Answers about arranging a home, condo or hotel massage appointment across Metro Manila."
     >
       <section className="section">
         <div className="container faq-layout">

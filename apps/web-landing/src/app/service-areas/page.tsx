@@ -1,19 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
 import { SERVICE_AREAS } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Service Areas",
+export const metadata = createPageMetadata({
+  title: "Home Service Massage in Manila and Nearby Cities | Spa Central Massage",
   description:
-    "Spa Central Massage offers home, condominium and hotel outcall massage services across eight Metro Manila cities.",
-};
+    "Check Spa Central Massage coverage for home, condo and hotel massage in Manila, Taguig, Pasay, Makati, Pasig, Mandaluyong, San Juan and Parañaque. Contact us to confirm your exact location.",
+  path: "/service-areas",
+});
 
 export default function ServiceAreasPage() {
   return (
     <InteriorPage
       eyebrow="OUTCALL MASSAGE · METRO MANILA"
-      title="Professional massage, at your place."
+      title="Home service massage in Manila and nearby cities."
       intro="Spa Central Massage travels to homes, condominiums and hotels in selected Metro Manila cities."
     >
       <section className="section">

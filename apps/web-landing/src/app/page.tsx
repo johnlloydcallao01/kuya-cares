@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import { createPageMetadata } from "@/lib/seo";
 import {
   ADDITIONAL_TREATMENTS,
   HOLIDAY_PROMO,
@@ -13,6 +15,13 @@ import {
   SiteFooter,
   SiteHeader,
 } from "@/components/SiteChrome";
+
+export const metadata = createPageMetadata({
+  title: "Home Service Massage in Metro Manila | Spa Central Massage",
+  description:
+    "Arrange professional home, condo or hotel massage across Taguig, Pasay, Makati, Pasig, Mandaluyong, Manila, San Juan and Parañaque. Spa Central Massage has served Metro Manila since 2011.",
+  path: "/",
+});
 
 const reasons = [
   {
@@ -48,13 +57,14 @@ export default function Home() {
                 HOME &amp; HOTEL MASSAGE · METRO MANILA
               </p>
               <h1>
-                Come back to
+                Home service massage,
                 <br />
-                <em>feeling good.</em>
+                <em>at your place.</em>
               </h1>
               <p className="hero-description">
-                Thoughtful massage care, brought to your home, condo or hotel.
-                Unwind on your own terms with Spa Central Massage.
+                Professional massage appointments at your home, condo or hotel
+                across Metro Manila. Unwind on your own terms with Spa Central
+                Massage.
               </p>
               <div className="hero-actions">
                 <BookingLink>Arrange a massage</BookingLink>
@@ -78,11 +88,16 @@ export default function Home() {
               </div>
             </div>
             <div className="hero-visual">
-              <div
-                aria-label="A massage therapist providing a hot stone treatment"
-                className="hero-photo"
-                role="img"
-              />
+              <div className="hero-photo">
+                <Image
+                  alt="Spa Central Massage flyer showing home and hotel massage services, treatments, rates and Metro Manila coverage"
+                  className="hero-photo-image"
+                  fill
+                  priority
+                  sizes="(max-width: 760px) calc(100vw - 64px), 50vw"
+                  src="/massage-treatment.jpg"
+                />
+              </div>
               <div className="hero-image-caption">
                 <span className="caption-mark" aria-hidden="true">✦</span>
                 <span>

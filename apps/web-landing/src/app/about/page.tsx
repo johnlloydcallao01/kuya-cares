@@ -1,18 +1,19 @@
-import type { Metadata } from "next";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
 import { SERVICE_AREAS } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "About Spa Central Massage",
+export const metadata = createPageMetadata({
+  title: "Spa Central Massage | About Our Therapists and Service",
   description:
-    "Learn about Spa Central Massage, providing professional outcall massage services across Metro Manila since 2011.",
-};
+    "Learn about Spa Central Massage, a Metro Manila home, condo and hotel massage service established in 2011, and the professional standards behind each appointment.",
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (
     <InteriorPage
       eyebrow="A LITTLE ABOUT US"
-      title="Wellness, brought a little closer."
+      title="About Spa Central Massage in Metro Manila."
       intro="Spa Central Massage has been providing massage and wellness services across Metro Manila since 2011."
     >
       <section className="section">

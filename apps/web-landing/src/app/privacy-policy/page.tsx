@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
 import { InteriorPage } from "@/components/SiteChrome";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Privacy Notice",
+export const metadata = createPageMetadata({
+  title: "Privacy Notice | Spa Central Massage",
   description:
-    "Learn how the Spa Central Massage website handles information entered into its booking request form.",
-};
+    "Read how the Spa Central Massage website handles information submitted through its booking request form and inquiries sent by phone or SMS.",
+  path: "/privacy-policy",
+});
 
 export default function PrivacyPolicyPage() {
   return (

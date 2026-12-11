@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
 import {
   HOLIDAY_PROMO,
@@ -6,18 +5,20 @@ import {
   HOURLY_SERVICES,
   MASSAGE_PACKAGES,
 } from "@/lib/site-data";
+import { createPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Massage Rates & Packages",
+export const metadata = createPageMetadata({
+  title: "Home Service Massage Rates in Manila | Spa Central Massage",
   description:
-    "See Spa Central Massage hourly service rates, massage packages and booking conditions.",
-};
+    "Review Spa Central Massage rates before booking: listed services start at ₱450 per hour, with packages and booking conditions shown. Confirm availability and any applicable travel fee with us.",
+  path: "/pricing",
+});
 
 export default function PricingPage() {
   return (
     <InteriorPage
       eyebrow="STRAIGHTFORWARD PRICING"
-      title="Good care, clear rates."
+      title="Home service massage rates and packages."
       intro="Know the listed service rates and booking conditions before you arrange an appointment. We confirm availability and details with you first."
     >
       <section className="section">
