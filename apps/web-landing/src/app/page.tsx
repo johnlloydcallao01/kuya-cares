@@ -4,6 +4,7 @@ import { createPageMetadata } from "@/lib/seo";
 import {
   ADDITIONAL_TREATMENTS,
   HOLIDAY_PROMO,
+  LOCAL_SERVICE_PAGES,
   MASSAGE_PACKAGES,
   MASSAGE_STYLES,
   SERVICE_AREAS,
@@ -289,11 +290,28 @@ export default function Home() {
               </Link>
             </div>
             <div className="area-chip-grid">
-              {SERVICE_AREAS.map((area) => (
-                <span className="area-chip" key={area}>
-                  <span aria-hidden="true">⌖</span> {area}
-                </span>
-              ))}
+              {SERVICE_AREAS.map((area) => {
+                const localPage = LOCAL_SERVICE_PAGES.find((page) =>
+                  page.city.startsWith(area),
+                );
+                const chipContent = (
+                  <>
+                    <span aria-hidden="true">⌖</span> {area}
+                  </>
+                );
+
+                return localPage ? (
+                  <Link
+                    className="area-chip"
+                    href={`/service-areas/${localPage.slug}`}
+                    key={area}
+                  >
+                    {chipContent}
+                  </Link>
+                ) : (
+                  <span className="area-chip" key={area}>{chipContent}</span>
+                );
+              })}
               <span className="area-note">
                 No extra transportation fee within a 5 km radius.
               </span>
@@ -307,9 +325,9 @@ export default function Home() {
             <p className="eyebrow">A GOOD EXPERIENCE, MADE SIMPLE</p>
             <h2>Affordable. Convenient. Thoughtfully professional.</h2>
             <p className="appreciation-copy">
-              Customers appreciate the competitive pricing, quality massage
-              services and the ease of arranging an appointment at home or in a
-              hotel.
+              Review listed treatments and rates, check our service areas, and
+              confirm your appointment details with us before a therapist is
+              dispatched.
             </p>
             <Link className="text-link" href="/faq">
               Good to know before you book <span aria-hidden="true">→</span>

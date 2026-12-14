@@ -8,9 +8,9 @@ import {
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata = createPageMetadata({
-  title: "Home Service Massage Rates in Manila | Spa Central Massage",
+  title: "Home Service Massage Rates in Metro Manila | Spa Central Massage",
   description:
-    "Review Spa Central Massage rates before booking: listed services start at ₱450 per hour, with packages and booking conditions shown. Confirm availability and any applicable travel fee with us.",
+    "Compare listed massage rates from ₱450 per hour, package prices, minimum booking and travel-fee conditions for home, condo and hotel massage in Metro Manila.",
   path: "/pricing",
 });
 

@@ -9,9 +9,9 @@ import {
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata = createPageMetadata({
-  title: "Home Massage Booking FAQs | Spa Central Massage",
+  title: "Home Massage FAQs in Metro Manila | Spa Central Massage",
   description:
-    "Find answers about booking home, condo and hotel massage in Metro Manila, service areas, rates, travel fees and appointment confirmation.",
+    "Get answers about home, condo and hotel massage bookings in Metro Manila, including service areas, massage rates, minimum hours, travel fees and confirmation.",
   path: "/faq",
 });
 
@@ -84,6 +84,14 @@ export default function FAQPage() {
                   {phone.display}
                 </a>
               ))}
+            </div>
+            <div className="centered-links">
+              <Link className="text-link" href="/service-areas">
+                Browse service areas <span aria-hidden="true">→</span>
+              </Link>
+              <Link className="text-link" href="/pricing">
+                See massage rates <span aria-hidden="true">→</span>
+              </Link>
             </div>
           </div>
           <div className="faq-list">

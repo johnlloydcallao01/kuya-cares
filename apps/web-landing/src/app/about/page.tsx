@@ -1,11 +1,12 @@
+import Link from "next/link";
 import { BookingLink, InteriorPage, SectionHeading } from "@/components/SiteChrome";
-import { SERVICE_AREAS } from "@/lib/site-data";
+import { LOCAL_SERVICE_PAGES, SERVICE_AREAS } from "@/lib/site-data";
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata = createPageMetadata({
-  title: "Spa Central Massage | About Our Therapists and Service",
+  title: "About Spa Central Massage | Metro Manila Outcall Service",
   description:
-    "Learn about Spa Central Massage, a Metro Manila home, condo and hotel massage service established in 2011, and the professional standards behind each appointment.",
+    "Learn about Spa Central Massage, serving Metro Manila homes, condos and hotels since 2011 with TESDA NC II accredited therapists and clear booking details.",
   path: "/about",
 });
 
@@ -88,11 +89,28 @@ export default function AboutPage() {
             </p>
           </div>
           <div className="area-chip-grid">
-            {SERVICE_AREAS.map((area) => (
-              <span className="area-chip" key={area}>
-                <span aria-hidden="true">⌖</span> {area}
-              </span>
-            ))}
+            {SERVICE_AREAS.map((area) => {
+              const localPage = LOCAL_SERVICE_PAGES.find((page) =>
+                page.city.startsWith(area),
+              );
+              const chipContent = (
+                <>
+                  <span aria-hidden="true">⌖</span> {area}
+                </>
+              );
+
+              return localPage ? (
+                <Link
+                  className="area-chip"
+                  href={`/service-areas/${localPage.slug}`}
+                  key={area}
+                >
+                  {chipContent}
+                </Link>
+              ) : (
+                <span className="area-chip" key={area}>{chipContent}</span>
+              );
+            })}
           </div>
         </div>
       </section>

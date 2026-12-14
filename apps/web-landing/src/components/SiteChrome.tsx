@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ALTERNATE_NAME,
   HOLIDAY_PROMO,
+  LOCAL_SERVICE_PAGES,
   PHONE_CONTACTS,
   SERVICE_AREAS,
   SITE_NAME,
@@ -117,9 +118,19 @@ export function SiteFooter() {
         </div>
         <div className="footer-areas">
           <span>Serving</span>
-          {SERVICE_AREAS.map((area) => (
-            <span key={area}>{area}</span>
-          ))}
+          {SERVICE_AREAS.map((area) => {
+            const localPage = LOCAL_SERVICE_PAGES.find((page) =>
+              page.city.startsWith(area),
+            );
+
+            return localPage ? (
+              <Link href={`/service-areas/${localPage.slug}`} key={area}>
+                {area}
+              </Link>
+            ) : (
+              <span key={area}>{area}</span>
+            );
+          })}
         </div>
         <div className="footer-bottom">
           <p>© {new Date().getFullYear()} {SITE_NAME}. All rights reserved.</p>

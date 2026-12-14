@@ -2,9 +2,9 @@ import { InteriorPage } from "@/components/SiteChrome";
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata = createPageMetadata({
-  title: "Privacy Notice | Spa Central Massage",
+  title: "Privacy Policy | Spa Central Massage",
   description:
-    "Read how the Spa Central Massage website handles information submitted through its booking request form and inquiries sent by phone or SMS.",
+    "Read how Spa Central Massage handles website booking requests, phone and SMS inquiries, and Google Analytics data on this website.",
   path: "/privacy-policy",
 });
 
@@ -36,8 +36,14 @@ export default function PrivacyPolicyPage() {
           </p>
           <h2>Website analytics and storage</h2>
           <p>
-            No analytics or advertising tracking scripts are embedded in this
-            website. Your browser and hosting provider may process standard
+            This website uses Google Analytics to measure website usage.
+            Google Analytics may collect usage and device information and use
+            cookies or similar technologies. For details about how Google
+            handles this information, read the{" "}
+            <a href="https://policies.google.com/privacy">
+              Google Privacy Policy
+            </a>
+            . Your browser and hosting provider may also process standard
             technical information to deliver and protect the website.
           </p>
           <h2>Changes and questions</h2>

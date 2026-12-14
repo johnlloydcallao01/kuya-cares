@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { ALTERNATE_NAME, PHONE_CONTACTS, SITE_NAME } from "@/lib/site-data";
+import {
+  ALTERNATE_NAME,
+  PHONE_CONTACTS,
+  SERVICE_AREAS,
+  SITE_NAME,
+} from "@/lib/site-data";
 import { SITE_URL } from "@/lib/seo";
 import "./globals.css";
 
@@ -48,6 +53,10 @@ const organizationJsonLd = JSON.stringify({
       alternateName: ALTERNATE_NAME,
       url: SITE_URL.toString(),
       logo: new URL("/logo.png", SITE_URL).toString(),
+      areaServed: SERVICE_AREAS.map((area) => ({
+        "@type": "City",
+        name: area,
+      })),
       contactPoint: PHONE_CONTACTS.map((phone) => ({
         "@type": "ContactPoint",
         telephone: phone.international,
@@ -82,9 +91,9 @@ export default function RootLayout({
         />
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-03XQ0YR85T"
-          strategy="beforeInteractive"
+          strategy="afterInteractive"
         />
-        <Script id="google-tag" strategy="beforeInteractive">
+        <Script id="google-tag" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
             function gtag(){window.dataLayer.push(arguments);}

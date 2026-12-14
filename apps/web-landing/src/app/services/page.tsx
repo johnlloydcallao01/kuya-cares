@@ -7,9 +7,9 @@ import {
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata = createPageMetadata({
-  title: "Massage Services in Manila | Spa Central Massage",
+  title: "Home Massage Services in Metro Manila | Spa Central Massage",
   description:
-    "Explore massage styles and listed treatments available for Spa Central Massage home, condo and hotel appointments across Metro Manila. Services are ₱450 per hour; confirm availability when booking.",
+    "Explore Swedish, Shiatsu, Thai, Foot Reflexology and other listed massage styles for home, condo and hotel appointments across Metro Manila. Listed massage styles are ₱450 per hour; confirm availability.",
   path: "/services",
 });
 
